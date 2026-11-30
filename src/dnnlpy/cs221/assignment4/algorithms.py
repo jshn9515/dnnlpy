@@ -220,9 +220,7 @@ class ValueIteration:
             action_mask = np.asarray(action_mask, dtype=np.bool)
 
         self.action_mask = action_mask
-        # Whether each state has at least one valid action. States without valid actions
-        # will have value zero and receive policy index -1.
-        self.has_valid_actions = np.any(action_mask, axis=1)
+        self.state_mask = np.any(action_mask, axis=1)
 
     def get_q(self) -> Array2D:
         r"""Compute Q-values for all state-action pairs using the current value function.
@@ -271,7 +269,7 @@ class ValueIteration:
         while True:
             q_values = self.get_q()
             new_values = np.max(q_values, axis=1)
-            new_values = np.where(self.has_valid_actions, new_values, 0.0)
+            new_values = np.where(self.state_mask, new_values, 0.0)
 
             delta = np.max(np.abs(new_values - self.values))
             self.values = new_values
@@ -281,7 +279,7 @@ class ValueIteration:
 
         q_values = self.get_q()
         new_policy = np.argmax(q_values, axis=1)
-        new_policy = np.where(self.has_valid_actions, new_policy, -1)
+        new_policy = np.where(self.state_mask, new_policy, -1)
         return new_policy
 
 
