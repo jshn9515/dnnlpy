@@ -152,7 +152,19 @@ def plot_rewards(
             label='eval moving average (greedy)',
         )
 
-    ax.legend(loc='lower right')
+    loc = 'lower right'
+    if e_len > 0:
+        x_min, x_max = ax.get_xlim()
+        y_min, y_max = ax.get_ylim()
+        midpoint = t_len + (e_len - 1) / 2
+
+        if (
+            midpoint > (x_min + x_max) / 2
+            and np.mean(eval_rewards) < (y_min + y_max) / 2
+        ):
+            loc = 'upper right'
+
+    ax.legend(loc=loc)
     ax.set_xlabel('Episode')
     ax.set_ylabel('Discounted Reward in Episode')
     ax.set_title(title)
