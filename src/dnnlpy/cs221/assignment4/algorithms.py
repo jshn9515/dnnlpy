@@ -1289,7 +1289,7 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         probs = self.get_action_probs(state)
         return self.actions[np.argmax(probs)]
 
-    def log_prob_gradient(self, state: StateT, action: ActionT) -> Array2D:
+    def log_prob_grad(self, state: StateT, action: ActionT) -> Array2D:
         r"""Compute the gradient of :math:`\log\pi_\theta(a \mid s)`.
 
         When using linear softmax policy, the gradient of :math:`\log\pi_\theta(a \mid s)`
@@ -1381,7 +1381,7 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         # 4. Compute the policy gradient
         gradient = np.zeros_like(self.theta)
         for T in self.rollout:
-            log_grad = self.log_prob_gradient(T.state, T.action)
+            log_grad = self.log_prob_grad(T.state, T.action)
             gradient += (U - self.baseline) * log_grad
 
         # 5. Update policy parameters
@@ -1553,7 +1553,7 @@ class ActorCritic[StateT, ActionT](PolicyGradient[StateT, ActionT]):
                 - self.value_function.get_v(T.state)
             )
             advantages.append(advantage)
-            gradient += advantage * self.log_prob_gradient(T.state, T.action)
+            gradient += advantage * self.log_prob_grad(T.state, T.action)
 
         self.advantage = float(np.mean(advantages))
         self.theta += self.step_size * gradient
