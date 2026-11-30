@@ -28,10 +28,15 @@ def get_file_path(args: Namespace, trial: int, *, plot: bool = False) -> Path:
                 f'{args.agent.replace("-", "_")}_{trial}_'
                 f'{args.feature_extractor}_{norm}'
             )
-            if args.agent in {'policy-gradient', 'actor-critic'} and not args.baseline:
-                stem += '_nobase'
+            if args.agent in {'policy-gradient', 'actor-critic'}:
+                if args.eval_mode == 'sample':
+                    stem += '_sample'
+                else:
+                    stem += '_greedy'
+                if not args.baseline:
+                    stem += '_nobase'
         case 'all' if plot:
-            stem = f'training_curves_trial_{trial}'
+            stem = f'training_curves_{trial}'
         case _:
             raise ValueError(f'Unknown agent name: {args.agent}.')
 
