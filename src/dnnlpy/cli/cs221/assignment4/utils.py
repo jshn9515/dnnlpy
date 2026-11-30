@@ -75,6 +75,7 @@ def plot_rewards(
     train_rewards: np.ndarray,
     eval_rewards: np.ndarray,
     eval_greedy_rewards: np.ndarray | None = None,
+    title: str = 'Training and Evaluation Rewards',
     path: str | os.PathLike[str] | None = None,
     show: bool = True,
 ) -> None:
@@ -149,6 +150,7 @@ def plot_rewards(
     ax.legend(loc='lower right')
     ax.set_xlabel('Episode')
     ax.set_ylabel('Discounted Reward in Episode')
+    ax.set_title(title)
 
     if path:
         fig.savefig(path, bbox_inches='tight', dpi=300)
@@ -159,6 +161,7 @@ def plot_rewards(
 def plot_training_curves(
     curves: list[tuple[str, np.ndarray]],
     scatter: bool = True,
+    title: str = 'Training Curves for Different Agents',
     path: str | os.PathLike[str] | None = None,
     show: bool = True,
 ) -> None:
@@ -191,6 +194,7 @@ def plot_training_curves(
     ax.legend(loc='lower right')
     ax.set_xlabel('Episode')
     ax.set_ylabel('Discounted Reward in Episode')
+    ax.set_title(title)
 
     if path is not None:
         fig.savefig(path, bbox_inches='tight', dpi=300)

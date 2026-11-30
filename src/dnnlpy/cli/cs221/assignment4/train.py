@@ -94,7 +94,13 @@ def train_value_iteration(args: argparse.Namespace) -> None:
         logger.info(f'Saved weights for trial {i} of value-iteration agent.')
 
         path = get_file_path(args, trial=i, plot=True)
-        plot_rewards(train_rewards, eval_rewards, path=path, show=args.show_plot)
+        plot_rewards(
+            train_rewards,
+            eval_rewards,
+            title='Model-Based Value Iteration Rewards',
+            path=path,
+            show=args.show_plot,
+        )
 
 
 def train_tabular_q_learning(args: argparse.Namespace) -> None:
@@ -149,7 +155,13 @@ def train_tabular_q_learning(args: argparse.Namespace) -> None:
         logger.info(f'Saved weights for trial {i} of tabular Q-learning agent.')
 
         path = get_file_path(args, i, plot=True)
-        plot_rewards(train_rewards, eval_rewards, path=path, show=args.show_plot)
+        plot_rewards(
+            train_rewards,
+            eval_rewards,
+            title='Tabular Q-Learning Rewards',
+            path=path,
+            show=args.show_plot,
+        )
 
 
 def train_function_approx_q_learning(args: argparse.Namespace) -> None:
@@ -209,7 +221,13 @@ def train_function_approx_q_learning(args: argparse.Namespace) -> None:
         logger.info(f'Saved weights for trial {i} of function-approx Q-learning agent.')
 
         path = get_file_path(args, trial=i, plot=True)
-        plot_rewards(train_rewards, eval_rewards, path=path, show=args.show_plot)
+        plot_rewards(
+            train_rewards,
+            eval_rewards,
+            title='Function-Approx Q-Learning Rewards',
+            path=path,
+            show=args.show_plot,
+        )
 
 
 def train_constrained_q_learning(args: argparse.Namespace) -> None:
@@ -270,7 +288,13 @@ def train_constrained_q_learning(args: argparse.Namespace) -> None:
         logger.info(f'Saved weights for trial {i} of constrained Q-learning agent.')
 
         path = get_file_path(args, trial=i, plot=True)
-        plot_rewards(train_rewards, eval_rewards, path=path, show=args.show_plot)
+        plot_rewards(
+            train_rewards,
+            eval_rewards,
+            title='Constrained Q-Learning Rewards',
+            path=path,
+            show=args.show_plot,
+        )
 
 
 def train_policy_gradient(args: argparse.Namespace) -> None:
@@ -359,6 +383,7 @@ def train_policy_gradient(args: argparse.Namespace) -> None:
             train_rewards,
             eval_sample_rewards,
             eval_greedy_rewards,
+            title='Policy Gradient Rewards',
             path=path,
             show=args.show_plot,
         )
@@ -450,6 +475,7 @@ def train_actor_critic(args: argparse.Namespace) -> None:
             train_rewards,
             eval_sample_rewards,
             eval_greedy_rewards,
+            title='Actor-Critic Rewards',
             path=path,
             show=args.show_plot,
         )
