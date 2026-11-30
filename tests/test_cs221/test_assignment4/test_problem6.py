@@ -109,8 +109,8 @@ def test_problem_6c_2(tiny_features: FeatureExtractor, initial_theta: np.ndarray
         ]
     )
 
-    actual = rl.log_prob_gradient(np.array([0.5, -0.2]), 2)
-    msg = '[Error] log_prob_gradient() failed for state (0.5, -0.2), action 2.'
+    actual = rl.log_prob_grad(np.array([0.5, -0.2]), 2)
+    msg = '[Error] log_prob_grad() failed for state (0.5, -0.2), action 2.'
     npt.assert_allclose(actual, expected, atol=1e-6, err_msg=msg)
 
     rl.theta = initial_theta.copy()
@@ -134,9 +134,9 @@ def test_problem_6c_2(tiny_features: FeatureExtractor, initial_theta: np.ndarray
     }
 
     for (state, action), expected in gold.items():
-        actual = rl.log_prob_gradient(np.array(state), action)
+        actual = rl.log_prob_grad(np.array(state), action)
 
-        msg = f'[Error] log_prob_gradient() failed for state {state}, action {action}.'
+        msg = f'[Error] log_prob_grad() failed for state {state}, action {action}.'
         npt.assert_allclose(actual, expected, atol=1e-6, err_msg=msg)
 
 
