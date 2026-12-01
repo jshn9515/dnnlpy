@@ -205,8 +205,10 @@ def test_problem_6c_4(tiny_features: FeatureExtractor, initial_theta: np.ndarray
 
     msg = '[Error] `update_policy()` failed to update theta correctly.\n'
     msg += '[Hint] This test uses discount=0.9, step_size=0.1, and baseline_step_size=0.25.\n'
-    msg += '[Hint] `update_policy()` uses your `log_prob_gradient()`, so make sure you '
-    msg += 'pass `test_problem_6c_2` first.'
+    msg += (
+        '[Hint] `update_policy()` uses your `log_prob_grad()`, so make sure you pass '
+    )
+    msg += '[Hint] `test_problem_6c_2` first.'
     npt.assert_allclose(rl.theta, expected, atol=1e-6, err_msg=msg)
 
     if rl.baseline is None or not math.isclose(rl.baseline, -1.4575, abs_tol=1e-6):
@@ -339,8 +341,10 @@ def check_bootstrapped(
 
     msg = '[Error] `update_policy()` failed to update theta correctly.\n'
     msg += '[Hint] This test uses discount=0.9, step_size=0.1, and weight=[-2, 1, 0.5, -1.5].\n'
-    msg += '[Hint] `update_policy()` uses your `log_prob_gradient()`, so make sure you '
-    msg += '[Hint] pass `test_problem_6c_2` first.'
+    msg += (
+        '[Hint] `update_policy()` uses your `log_prob_grad()`, so make sure you pass '
+    )
+    msg += '[Hint] `test_problem_6c_2` first.'
     npt.assert_allclose(rl.theta, expected, atol=1e-6, err_msg=msg)
 
 
