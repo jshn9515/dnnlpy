@@ -4,4 +4,4 @@ publish = "_site"
 ignore = 'if [ "$CONTEXT" = "production" ]; then exit 0; else exit 1; fi'
 
 [build.environment]
-PYTHON_VERSION = "3.14"
+PYTHON_VERSION = "3.15"

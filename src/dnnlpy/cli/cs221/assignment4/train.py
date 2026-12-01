@@ -730,8 +730,8 @@ def main() -> None:
         choices=['sample', 'greedy'],
         default='sample',
         help='Evaluation mode for Policy Gradient / Actor-Critic agents only: '
-        '`sample` samples actions from the policy distribution, '
-        'while `greedy` selects the action with the highest probability.',
+        "`'sample'` samples actions from the policy distribution, "
+        "while `'greedy'` selects the action with the highest probability.",
     )
     parser.add_argument(
         '--num-trials',
@@ -801,7 +801,7 @@ def main() -> None:
         type=Path,
         default=dnnlpy.get_experiment_path() / 'cs221' / 'assignment4',
         help='Specify the directory to save the results. '
-        'This will override the default directory, which is `~/dnnlpy/experiments`.',
+        "This will override the default directory, which is `'~/dnnlpy/experiments'`.",
     )
     parser.add_argument(
         '-V',
