@@ -220,9 +220,7 @@ class ValueIteration:
             action_mask = np.asarray(action_mask, dtype=np.bool)
 
         self.action_mask = action_mask
-        # Whether each state has at least one valid action. States without valid actions
-        # will have value zero and receive policy index -1.
-        self.has_valid_actions = np.any(action_mask, axis=1)
+        self.state_mask = np.any(action_mask, axis=1)
 
     def get_q(self) -> Array2D:
         r"""Compute Q-values for all state-action pairs using the current value function.
@@ -271,7 +269,7 @@ class ValueIteration:
         while True:
             q_values = self.get_q()
             new_values = np.max(q_values, axis=1)
-            new_values = np.where(self.has_valid_actions, new_values, 0.0)
+            new_values = np.where(self.state_mask, new_values, 0.0)
 
             delta = np.max(np.abs(new_values - self.values))
             self.values = new_values
@@ -281,7 +279,7 @@ class ValueIteration:
 
         q_values = self.get_q()
         new_policy = np.argmax(q_values, axis=1)
-        new_policy = np.where(self.has_valid_actions, new_policy, -1)
+        new_policy = np.where(self.state_mask, new_policy, -1)
         return new_policy
 
 
@@ -1291,7 +1289,7 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         probs = self.get_action_probs(state)
         return self.actions[np.argmax(probs)]
 
-    def log_prob_gradient(self, state: StateT, action: ActionT) -> Array2D:
+    def log_prob_grad(self, state: StateT, action: ActionT) -> Array2D:
         r"""Compute the gradient of :math:`\log\pi_\theta(a \mid s)`.
 
         When using linear softmax policy, the gradient of :math:`\log\pi_\theta(a \mid s)`
@@ -1383,7 +1381,7 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         # 4. Compute the policy gradient
         gradient = np.zeros_like(self.theta)
         for T in self.rollout:
-            log_grad = self.log_prob_gradient(T.state, T.action)
+            log_grad = self.log_prob_grad(T.state, T.action)
             gradient += (U - self.baseline) * log_grad
 
         # 5. Update policy parameters
@@ -1555,7 +1553,7 @@ class ActorCritic[StateT, ActionT](PolicyGradient[StateT, ActionT]):
                 - self.value_function.get_v(T.state)
             )
             advantages.append(advantage)
-            gradient += advantage * self.log_prob_gradient(T.state, T.action)
+            gradient += advantage * self.log_prob_grad(T.state, T.action)
 
         self.advantage = float(np.mean(advantages))
         self.theta += self.step_size * gradient

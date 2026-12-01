@@ -28,10 +28,15 @@ def get_file_path(args: Namespace, trial: int, *, plot: bool = False) -> Path:
                 f'{args.agent.replace("-", "_")}_{trial}_'
                 f'{args.feature_extractor}_{norm}'
             )
-            if args.agent in {'policy-gradient', 'actor-critic'} and not args.baseline:
-                stem += '_nobase'
+            if args.agent in {'policy-gradient', 'actor-critic'}:
+                if args.eval_mode == 'sample':
+                    stem += '_sample'
+                else:
+                    stem += '_greedy'
+                if not args.baseline:
+                    stem += '_nobase'
         case 'all' if plot:
-            stem = f'training_curves_trial_{trial}'
+            stem = f'training_curves_{trial}'
         case _:
             raise ValueError(f'Unknown agent name: {args.agent}.')
 
@@ -75,6 +80,7 @@ def plot_rewards(
     train_rewards: np.ndarray,
     eval_rewards: np.ndarray,
     eval_greedy_rewards: np.ndarray | None = None,
+    title: str = 'Training and Evaluation Rewards',
     path: str | os.PathLike[str] | None = None,
     show: bool = True,
 ) -> None:
@@ -146,9 +152,22 @@ def plot_rewards(
             label='eval moving average (greedy)',
         )
 
-    ax.legend(loc='lower right')
+    loc = 'lower right'
+    if e_len > 0:
+        x_min, x_max = ax.get_xlim()
+        y_min, y_max = ax.get_ylim()
+        midpoint = t_len + (e_len - 1) / 2
+
+        if (
+            midpoint > (x_min + x_max) / 2
+            and np.mean(eval_rewards) < (y_min + y_max) / 2
+        ):
+            loc = 'upper right'
+
+    ax.legend(loc=loc)
     ax.set_xlabel('Episode')
     ax.set_ylabel('Discounted Reward in Episode')
+    ax.set_title(title)
 
     if path:
         fig.savefig(path, bbox_inches='tight', dpi=300)
@@ -159,6 +178,7 @@ def plot_rewards(
 def plot_training_curves(
     curves: list[tuple[str, np.ndarray]],
     scatter: bool = True,
+    title: str = 'Training Curves for Different Agents',
     path: str | os.PathLike[str] | None = None,
     show: bool = True,
 ) -> None:
@@ -191,6 +211,7 @@ def plot_training_curves(
     ax.legend(loc='lower right')
     ax.set_xlabel('Episode')
     ax.set_ylabel('Discounted Reward in Episode')
+    ax.set_title(title)
 
     if path is not None:
         fig.savefig(path, bbox_inches='tight', dpi=300)

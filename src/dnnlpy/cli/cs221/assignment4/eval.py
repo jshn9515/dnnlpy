@@ -47,6 +47,9 @@ def eval_naive_agent(args: argparse.Namespace) -> None:
 
     try:
         a4.simulate(mdp, rl, num_episodes=1, train=False, verbose=False, demo=True)
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -94,6 +97,9 @@ def eval_value_iteration_agent(args: argparse.Namespace) -> None:
 
     try:
         a4.simulate(mdp, rl, num_episodes=1, train=False, verbose=False, demo=True)
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -136,6 +142,9 @@ def eval_tabular_q_learning_agent(args: argparse.Namespace) -> None:
 
     try:
         a4.simulate(mdp, rl, num_episodes=1, train=False, verbose=False, demo=True)
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -181,6 +190,9 @@ def eval_function_approx_q_learning_agent(args: argparse.Namespace) -> None:
 
     try:
         a4.simulate(mdp, rl, num_episodes=1, train=False, verbose=False, demo=True)
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -227,6 +239,9 @@ def eval_constrained_q_learning_agent(args: argparse.Namespace) -> None:
 
     try:
         a4.simulate(mdp, rl, num_episodes=1, train=False, verbose=False, demo=True)
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -280,6 +295,9 @@ def eval_policy_gradient_agent(args: argparse.Namespace) -> None:
             verbose=False,
             demo=True,
         )
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 
@@ -333,6 +351,9 @@ def eval_actor_critic_agent(args: argparse.Namespace) -> None:
             verbose=False,
             demo=True,
         )
+    except KeyboardInterrupt:
+        logger.warning('Evaluation interrupted by user.')
+        return
     finally:
         mdp.close()
 

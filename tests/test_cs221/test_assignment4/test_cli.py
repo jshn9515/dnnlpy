@@ -134,21 +134,39 @@ def test_train_cli_all_agents_share_seed_per_trial(
         ('tabular', 'tabular_0.npy', []),
         ('function-approx', 'function_approx_0_fourier_norm.npy', []),
         ('constrained', 'constrained_0_fourier_norm.npy', []),
-        ('policy-gradient', 'policy_gradient_0_fourier_norm.npy', []),
-        ('actor-critic', 'actor_critic_0_fourier_norm.npy', []),
-        ('function-approx', 'function_approx_0_fourier_raw.npy', ['--no-normalized']),
-        ('constrained', 'constrained_0_fourier_raw.npy', ['--no-normalized']),
-        ('policy-gradient', 'policy_gradient_0_fourier_raw.npy', ['--no-normalized']),
-        ('actor-critic', 'actor_critic_0_fourier_raw.npy', ['--no-normalized']),
+        ('policy-gradient', 'policy_gradient_0_fourier_norm_sample.npy', []),
+        ('actor-critic', 'actor_critic_0_fourier_norm_sample.npy', []),
         (
             'policy-gradient',
-            'policy_gradient_0_fourier_norm_nobase.npy',
-            ['--no-baseline'],
+            'policy_gradient_0_fourier_norm_greedy.npy',
+            ['--eval-mode', 'greedy'],
         ),
-        ('actor-critic', 'actor_critic_0_fourier_norm_nobase.npy', ['--no-baseline']),
         (
             'actor-critic',
-            'actor_critic_0_fourier_raw_nobase.npy',
+            'actor_critic_0_fourier_norm_greedy.npy',
+            ['--eval-mode', 'greedy'],
+        ),
+        ('function-approx', 'function_approx_0_fourier_raw.npy', ['--no-normalized']),
+        ('constrained', 'constrained_0_fourier_raw.npy', ['--no-normalized']),
+        (
+            'policy-gradient',
+            'policy_gradient_0_fourier_raw_sample.npy',
+            ['--no-normalized'],
+        ),
+        ('actor-critic', 'actor_critic_0_fourier_raw_sample.npy', ['--no-normalized']),
+        (
+            'policy-gradient',
+            'policy_gradient_0_fourier_norm_sample_nobase.npy',
+            ['--no-baseline'],
+        ),
+        (
+            'actor-critic',
+            'actor_critic_0_fourier_norm_sample_nobase.npy',
+            ['--no-baseline'],
+        ),
+        (
+            'actor-critic',
+            'actor_critic_0_fourier_raw_sample_nobase.npy',
             ['--no-normalized', '--no-baseline'],
         ),
         (
@@ -163,12 +181,12 @@ def test_train_cli_all_agents_share_seed_per_trial(
         ),
         (
             'policy-gradient',
-            'policy_gradient_0_poly_norm.npy',
+            'policy_gradient_0_poly_norm_sample.npy',
             ['--feature-extractor', 'poly'],
         ),
         (
             'actor-critic',
-            'actor_critic_0_poly_raw_nobase.npy',
+            'actor_critic_0_poly_raw_sample_nobase.npy',
             ['--feature-extractor', 'poly', '--no-normalized', '--no-baseline'],
         ),
     ],
@@ -255,8 +273,20 @@ def test_train_cli_saves_results(
         ('tabular', 'tabular_0.npy', 'Q', []),
         ('function-approx', 'function_approx_0_fourier_norm.npy', 'weight', []),
         ('constrained', 'constrained_0_fourier_norm.npy', 'weight', []),
-        ('policy-gradient', 'policy_gradient_0_fourier_norm.npy', 'theta', []),
-        ('actor-critic', 'actor_critic_0_fourier_norm.npy', 'theta', []),
+        ('policy-gradient', 'policy_gradient_0_fourier_norm_sample.npy', 'theta', []),
+        ('actor-critic', 'actor_critic_0_fourier_norm_sample.npy', 'theta', []),
+        (
+            'policy-gradient',
+            'policy_gradient_0_fourier_norm_greedy.npy',
+            'theta',
+            ['--eval-mode', 'greedy'],
+        ),
+        (
+            'actor-critic',
+            'actor_critic_0_fourier_norm_greedy.npy',
+            'theta',
+            ['--eval-mode', 'greedy'],
+        ),
         (
             'function-approx',
             'function_approx_0_fourier_raw.npy',
@@ -266,31 +296,31 @@ def test_train_cli_saves_results(
         ('constrained', 'constrained_0_fourier_raw.npy', 'weight', ['--no-normalized']),
         (
             'policy-gradient',
-            'policy_gradient_0_fourier_raw.npy',
+            'policy_gradient_0_fourier_raw_sample.npy',
             'theta',
             ['--no-normalized'],
         ),
         (
             'actor-critic',
-            'actor_critic_0_fourier_raw.npy',
+            'actor_critic_0_fourier_raw_sample.npy',
             'theta',
             ['--no-normalized'],
         ),
         (
             'policy-gradient',
-            'policy_gradient_0_fourier_norm_nobase.npy',
+            'policy_gradient_0_fourier_norm_sample_nobase.npy',
             'theta',
             ['--no-baseline'],
         ),
         (
             'actor-critic',
-            'actor_critic_0_fourier_norm_nobase.npy',
+            'actor_critic_0_fourier_norm_sample_nobase.npy',
             'theta',
             ['--no-baseline'],
         ),
         (
             'actor-critic',
-            'actor_critic_0_fourier_raw_nobase.npy',
+            'actor_critic_0_fourier_raw_sample_nobase.npy',
             'theta',
             ['--no-normalized', '--no-baseline'],
         ),
@@ -308,13 +338,13 @@ def test_train_cli_saves_results(
         ),
         (
             'policy-gradient',
-            'policy_gradient_0_poly_norm.npy',
+            'policy_gradient_0_poly_norm_sample.npy',
             'theta',
             ['--feature-extractor', 'poly'],
         ),
         (
             'actor-critic',
-            'actor_critic_0_poly_raw_nobase.npy',
+            'actor_critic_0_poly_raw_sample_nobase.npy',
             'theta',
             ['--feature-extractor', 'poly', '--no-normalized', '--no-baseline'],
         ),
@@ -390,7 +420,9 @@ def test_eval_cli_loads_trained_results(
         'demo': True,
     }
     if agent in {'policy-gradient', 'actor-critic'}:
-        expected_kwargs['eval_mode'] = 'sample'
+        expected_kwargs['eval_mode'] = (
+            'greedy' if '--eval-mode' in options else 'sample'
+        )
 
     assert kwargs == expected_kwargs
 
@@ -500,5 +532,5 @@ def test_train_cli_all_agents(
         'actor-critic',
     ]
     assert all(np.array_equal(rewards, np.zeros(2)) for _, rewards in curves)
-    assert path == tmp_path / f'training_curves_trial_0.{plot_format}'
+    assert path == tmp_path / f'training_curves_0.{plot_format}'
     assert show is False

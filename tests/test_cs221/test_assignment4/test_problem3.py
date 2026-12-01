@@ -122,7 +122,7 @@ def test_problem_3a_1():
             [True, False],
             [True, True],
         ],
-        dtype=np.bool_,
+        dtype=np.bool,
     )
 
     vi = a4.ValueIteration(P, R, 0.9, action_mask=valid_actions)
