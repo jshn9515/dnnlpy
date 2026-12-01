@@ -43,7 +43,7 @@ jobs:
             uv.lock
 
       - name: Install dependencies
-        run: uv sync --python 3.14 --locked --extra docs
+        run: uv sync --python 3.15 --locked --extra docs
 
       - name: Build sphinx docs
         env:

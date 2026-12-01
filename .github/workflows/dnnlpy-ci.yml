@@ -108,7 +108,7 @@ jobs:
       - name: Download package artifact
         uses: actions/download-artifact@v8
         with:
-          name: dnnlpy-py3.14
+          name: dnnlpy-py3.15
           path: dist
 
       - name: Generate package attestation
