@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from rich.logging import RichHandler
 
 import dnnlpy
 import dnnlpy.cs221.assignment4 as a4
@@ -32,8 +33,16 @@ __all__ = ['main']
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     level=os.getenv('DNNL_LOG_LEVEL', 'INFO').upper(),
-    format='[%(asctime)s][%(levelname)s] %(message)s',
+    format='%(message)s',
     datefmt='%Y-%m-%d %H:%M:%S',
+    handlers=[
+        RichHandler(
+            show_time=True,
+            show_level=True,
+            show_path=False,
+            rich_tracebacks=True,
+        ),
+    ],
 )
 
 
