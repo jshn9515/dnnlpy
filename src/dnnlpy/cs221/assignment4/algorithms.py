@@ -777,15 +777,15 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         T = transition
         a = self.actions.index(T.action)
         phi = self._features(T.state)
-        old_V = self.get_single_q(T.state, T.action)
+        old_values = self.get_single_q(T.state, T.action)
 
         if transition.terminated:
-            new_V = T.reward
+            new_values = T.reward
         else:
             q_values = self.get_vector_q(T.next_state)
-            new_V = T.reward + self.discount * np.max(q_values)
+            new_values = T.reward + self.discount * np.max(q_values)
 
-        self.weight[:, a] += self.step_size * (new_V - old_V) * phi
+        self.weight[:, a] += self.step_size * (new_values - old_values) * phi
 
 
 class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
@@ -1310,15 +1310,15 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         Returns:
             np.ndarray: Gradient with shape ``(feature_dim, num_actions)``.
         """
-        features = self.feature_extractor(state)
+        phi = self.feature_extractor(state)
         probs = self.get_action_probs(state)
 
         # Gradient for all actions
-        grad = -np.outer(features, probs)
+        grad = -np.outer(phi, probs)
 
         # Add features for the selected action
         idx = self.actions.index(action)
-        grad[:, idx] += features
+        grad[:, idx] += phi
 
         return grad
 
