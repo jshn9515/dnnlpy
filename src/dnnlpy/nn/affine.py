@@ -154,7 +154,7 @@ class Bilinear(nn.Module):
         in2_features (int): Size of each second input sample.
         out_features (int): Size of each output sample.
         bias (bool, optional): Whether to learn an additive bias. Default: ``True``.
-        fast (bool, default: False): If set to True, will use the fast implementation
+        fast (bool, optional): If set to True, will use the fast implementation
             from :func:`torch.nn.functional`. Default: ``False``.
     """
 
