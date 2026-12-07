@@ -5,7 +5,7 @@
   "rangeStrategy": "replace",
   "timezone": "America/New_York",
   "assignees": ["jshn9515"],
-  "addLabels": ["dependencies", "python"],
+  "addLabels": ["dependencies"],
   "packageRules": [
     {
       "groupName": "PyTorch packages",
