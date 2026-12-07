@@ -13,6 +13,12 @@ dependencies:
           - "pyproject.toml"
           - "uv.lock"
 
+nn:
+    - changed-files:
+        - any-glob-to-any-file:
+            - "src/dnnlpy/nn/**"
+            - "tests/test_nn/**"
+
 cs221:
   - changed-files:
       - any-glob-to-any-file:
