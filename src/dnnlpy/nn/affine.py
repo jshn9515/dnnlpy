@@ -17,20 +17,23 @@ __all__ = [
 
 
 class Identity(nn.Module):
-    """A module that returns the input as is."""
+    r"""A module that returns the input as is.
 
-    def __init__(self, *, fast: bool = False):
-        """Initialize the Identity module."""
+    Args:
+        fast (bool, optional): Preserved for module API consistency; has no effect.
+            Default: ``False``.
+    """
+
+    def __init__(self, *, fast: bool = False) -> None:
         super().__init__()
         self.fast = fast
 
     def forward(self, x: Tensor) -> Tensor:
-        """Return the input as is."""
         return x
 
 
 class Flatten(nn.Module):
-    """Flatten a contiguous range of dimensions into one dimension.
+    r"""Flatten a contiguous range of dimensions into one dimension.
 
     Args:
         start_dim (int, optional): First dimension to flatten. Default: 1 (the batch
@@ -47,8 +50,7 @@ class Flatten(nn.Module):
         end_dim: int = -1,
         *,
         fast: bool = False,
-    ):
-        """Initialize the ``Flatten`` module."""
+    ) -> None:
         super().__init__()
         self.start_dim = start_dim
         self.end_dim = end_dim
@@ -62,7 +64,7 @@ class Flatten(nn.Module):
 
 
 class Unflatten(nn.Module):
-    """Unflatten a dimension into a desired shape.
+    r"""Unflatten a dimension into a desired shape.
 
     Args:
         dim (int): Dimension to unflatten.
@@ -77,8 +79,7 @@ class Unflatten(nn.Module):
         unflattened_size: tuple[int, ...],
         *,
         fast: bool = False,
-    ):
-        """Initialize the ``Unflatten`` module."""
+    ) -> None:
         super().__init__()
         self.dim = dim
         self.unflattened_size = unflattened_size
@@ -92,7 +93,16 @@ class Unflatten(nn.Module):
 
 
 class Linear(nn.Module):
-    """Apply an affine transformation to the incoming data.
+    r"""Apply an affine transformation to the incoming data.
+
+    The linear transformation is defined as:
+
+    .. math::
+
+        Y = XW^\top + b
+
+    where :math:`X` is the input, :math:`W` is the weight matrix, and :math:`b` is the
+    optional bias vector.
 
     Args:
         in_features (int): Size of each input sample.
@@ -112,8 +122,7 @@ class Linear(nn.Module):
         bias: bool = True,
         *,
         fast: bool = False,
-    ):
-        """Initialize the ``Linear`` module with weight and bias parameters."""
+    ) -> None:
         super().__init__()
         self.in_features = in_features
         self.out_features = out_features
@@ -147,7 +156,17 @@ class Linear(nn.Module):
 
 
 class Bilinear(nn.Module):
-    """Apply a bilinear transformation to two incoming tensors.
+    r"""Apply a bilinear transformation to two incoming tensors.
+
+    The bilinear transformation is defined as:
+
+    .. math::
+
+        y_i = x_1^\top W_i x_2 + b_i,
+        \quad i = 1, \ldots, d_{\text{out}}
+
+    where :math:`x_1` and :math:`x_2` are the input vectors, :math:`W_i` is the weight
+    matrix for the :math:`i`-th output feature, and :math:`b_i` is the optional bias.
 
     Args:
         in1_features (int): Size of each first input sample.
@@ -170,7 +189,6 @@ class Bilinear(nn.Module):
         *,
         fast: bool = False,
     ):
-        """Initialize the ``Bilinear`` module with weight and bias parameters."""
         super().__init__()
         self.in1_features = in1_features
         self.in2_features = in2_features
