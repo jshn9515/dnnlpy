@@ -8,7 +8,16 @@ __all__ = [
 
 
 def linear(x: Tensor, weight: Tensor, bias: Tensor | None = None) -> Tensor:
-    """Apply a linear transformation to the incoming data.
+    r"""Apply a linear transformation to the incoming data.
+
+    The linear transformation is defined as:
+
+    .. math::
+
+        Y = XW^\top + b
+
+    where :math:`X` is the input, :math:`W` is the weight matrix, and :math:`b` is the
+    optional bias vector.
 
     Args:
         x (Tensor): Input tensor with shape ``(*, in_features)``.
@@ -19,7 +28,7 @@ def linear(x: Tensor, weight: Tensor, bias: Tensor | None = None) -> Tensor:
         Tensor: Transformed tensor with shape ``(*, out_features)``.
     """
     if x.ndim == 2 and bias is not None:
-        return torch.addmm(bias, x, weight.T)
+        return torch.addmm(bias, x, weight.T)  # a fast path
     elif bias is not None:
         return x @ weight.T + bias
     else:
@@ -32,7 +41,17 @@ def bilinear(
     weight: Tensor,
     bias: Tensor | None = None,
 ) -> Tensor:
-    """Apply a bilinear transformation to two incoming tensors.
+    r"""Apply a bilinear transformation to two incoming tensors.
+
+    The bilinear transformation is defined as:
+
+    .. math::
+
+        y_i = x_1^\top W_i x_2 + b_i,
+        \quad i = 1, \ldots, d_{\text{out}}
+
+    where :math:`x_1` and :math:`x_2` are the input vectors, :math:`W_i` is the weight
+    matrix for the :math:`i`-th output feature, and :math:`b_i` is the optional bias.
 
     Args:
         x1 (Tensor): First input tensor with shape ``(*, in1_features)``.
