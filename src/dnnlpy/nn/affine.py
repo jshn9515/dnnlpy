@@ -137,9 +137,25 @@ class Linear(nn.Module):
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
-        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+        r"""Initialize the weight and bias parameters.
+
+        The weight and bias are initialized independently from a uniform distribution:
+
+        .. math::
+
+            W_{ij}, b_i \sim \mathcal{U}\left(-\sqrt{k}, \sqrt{k}\right)
+
+        where
+
+        .. math::
+
+            k = \frac{1}{\text{in1\_features}}
+
+        The bias is initialized only if it is not ``None``.
+        """
+        bound = 1 / math.sqrt(self.in_features)
+        nn.init.uniform_(self.weight, -bound, bound)
         if self.bias is not None:
-            bound = 1 / math.sqrt(self.in_features)
             nn.init.uniform_(self.bias, -bound, bound)
 
     def forward(self, x: Tensor) -> Tensor:
@@ -205,6 +221,22 @@ class Bilinear(nn.Module):
         self.reset_parameters()
 
     def reset_parameters(self) -> None:
+        r"""Initialize the weight and bias parameters.
+
+        The weight and bias are initialized independently from a uniform distribution:
+
+        .. math::
+
+            W_{ijk}, b_i \sim \mathcal{U}\left(-\sqrt{k}, \sqrt{k}\right)
+
+        where
+
+        .. math::
+
+            k = \frac{1}{\text{in1\_features}}
+
+        The bias is initialized only if it is not ``None``.
+        """
         bound = 1 / math.sqrt(self.in1_features)
         nn.init.uniform_(self.weight, -bound, bound)
         if self.bias is not None:
