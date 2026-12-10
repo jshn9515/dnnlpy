@@ -93,15 +93,15 @@ class Unflatten(nn.Module):
 
 
 class Linear(nn.Module):
-    r"""Apply an affine transformation to the incoming data.
+    r"""Apply an affine transformation to the incoming tensor.
 
     The linear transformation is defined as:
 
     .. math::
 
-        Y = XW^\top + b
+        y = xW^\top + b
 
-    where :math:`X` is the input, :math:`W` is the weight matrix, and :math:`b` is the
+    where :math:`x` is the input, :math:`W` is the weight matrix, and :math:`b` is the
     optional bias vector.
 
     Args:
@@ -109,7 +109,7 @@ class Linear(nn.Module):
         out_features (int): Size of each output sample.
         bias (bool, optional): Whether to learn an additive bias. Default: ``True``.
         fast (bool, optional): If set to ``True``, will use the fast implementation
-            from :func:`torch.nn.functional`. Default: ``False``.
+            from :attr:`torch.nn.functional`. Default: ``False``.
     """
 
     weight: Tensor
@@ -162,19 +162,18 @@ class Bilinear(nn.Module):
 
     .. math::
 
-        y_i = x_1^\top W_i x_2 + b_i,
-        \quad i = 1, \ldots, d_{\text{out}}
+        y = x_1^\top W x_2 + b
 
-    where :math:`x_1` and :math:`x_2` are the input vectors, :math:`W_i` is the weight
-    matrix for the :math:`i`-th output feature, and :math:`b_i` is the optional bias.
+    where :math:`x_1` and :math:`x_2` are the input vectors, :math:`W` is the weight
+    matrix, and :math:`b` is the optional bias.
 
     Args:
         in1_features (int): Size of each first input sample.
         in2_features (int): Size of each second input sample.
         out_features (int): Size of each output sample.
         bias (bool, optional): Whether to learn an additive bias. Default: ``True``.
-        fast (bool, optional): If set to True, will use the fast implementation
-            from :func:`torch.nn.functional`. Default: ``False``.
+        fast (bool, optional): If set to ``True``, will use the fast implementation
+            from :attr:`torch.nn.functional`. Default: ``False``.
     """
 
     weight: Tensor
