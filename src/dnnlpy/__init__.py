@@ -1,12 +1,14 @@
-from .configtools import (
+from .config import (
     get_data_dir as get_data_dir,
     get_data_path as get_data_path,
     get_default_device as get_default_device,
     get_experiment_dir as get_experiment_dir,
     get_experiment_path as get_experiment_path,
+    set_seed as set_seed,
+)
+from .parallel import (
     get_num_workers as get_num_workers,
     has_gil as has_gil,
-    set_seed as set_seed,
 )
 from .utils import (
     bytes_to_gib as bytes_to_gib,
