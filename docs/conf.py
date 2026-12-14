@@ -49,7 +49,27 @@ napoleon_numpy_docstring = False
 # HTML
 html_theme = 'furo'
 html_static_path = ['_static']
-html_css_files = ['custom.css']
+html_css_files = [
+    'custom.css',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/fontawesome.min.css',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/solid.min.css',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/brands.min.css',
+]
+
+html_theme_options = {
+    'source_repository': 'https://github.com/jshn9515/dnnlpy/',
+    'source_branch': 'main',
+    'source_directory': 'docs/',
+    'top_of_page_buttons': ['view', 'edit'],
+    'footer_icons': [
+        {
+            'name': 'GitHub',
+            'url': 'https://github.com/pradyunsg/furo',
+            'html': '',
+            'class': 'fa-brands fa-solid fa-github fa-lg',
+        },
+    ],
+}
 
 
 def skip_attributes(
