@@ -21,8 +21,8 @@ def get_num_workers(num_workers: int | None = None) -> int:
 
     Args:
         num_workers (int, optional): The number of workers to use. If ``None``, defaults
-        to all available logical CPUs when the GIL is disabled, or half of them when the
-        GIL is enabled.
+            to all available logical CPUs when the GIL is disabled, or half of them when
+            the GIL is enabled.
 
     Returns:
         int: The number of workers to use.
