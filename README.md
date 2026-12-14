@@ -16,10 +16,11 @@ The package follows a PyTorch-like structure, with lightweight, readable impleme
 - `dnnlpy.nn` provides reusable neural network modules, such as attention layers and positional encodings.
 - `dnnlpy.nn.functional` provides stateless operations, such as functional attention implementations.
 - `dnnlpy.optim` implements optimizers, such as SGD and Adam.
+- `dnnlpy.tokenizers` provides tokenization models and utilities for text processing.
 
 The APIs follow PyTorch conventions where practical, prioritizing simplicity and readability over framework-level completeness. The package serves as a code supplement to the notes, making examples easier to run, reuse, and extend.
 
-The package also includes code for Stanford courses such as CS221 and CS234. Course modules use the `dnnlpy.csxxx` import path convention (for example, `dnnlpy.cs234`). See the `README.md` files in the course directories for more information.
+The package also includes code for Stanford courses such as CS221 and CS336. Course modules use the `dnnlpy.csxxx` import path convention (for example, `dnnlpy.cs221`). See the `README.md` files in the course directories for more information.
 
 ## Requirements
 
