@@ -19,6 +19,12 @@ nn:
           - "src/dnnlpy/nn/**"
           - "tests/test_nn/**"
 
+tokenizers:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/dnnlpy/tokenizers/**"
+          - "tests/test_tokenizers/**"
+
 cs221:
   - changed-files:
       - any-glob-to-any-file:

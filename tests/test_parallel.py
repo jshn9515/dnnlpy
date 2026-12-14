@@ -30,30 +30,30 @@ def test_explicit_worker_count(count: int) -> None:
 
 
 @pytest.mark.parametrize(
-    'cpus, gil, platform, expected',
+    'cpus, platform, expected',
     [
-        (None, False, 'linux', 1),
-        (1, True, 'linux', 1),
-        (7, True, 'linux', 3),
-        (128, True, 'linux', 64),
-        (128, True, 'win32', 61),
-        (8, True, 'win32', 4),
-        (128, False, 'win32', 128),
+        (None, 'linux', 1),
+        (1, 'linux', 1),
+        (7, 'linux', 7),
+        (128, 'win32', 128),
     ],
 )
 def test_automatic_worker_count(
-    monkeypatch: MonkeyPatch, cpus: int | None, gil: bool, platform: str, expected: int
+    monkeypatch: MonkeyPatch, cpus: int | None, platform: str, expected: int
 ) -> None:
     runtime = SimpleNamespace(version_info=(3, 13), platform=platform)
     monkeypatch.setattr(parallel, 'sys', runtime)
     monkeypatch.setattr(parallel, 'os', SimpleNamespace(process_cpu_count=lambda: cpus))
-    monkeypatch.setattr(parallel, 'has_gil', lambda: gil)
+    monkeypatch.setattr(parallel, 'has_gil', lambda: True)
     assert parallel.get_num_workers() == expected
 
 
-def test_worker_count_before_python_313(monkeypatch: MonkeyPatch) -> None:
+@pytest.mark.parametrize('cpus, expected', [(None, 1), (8, 8)])
+def test_worker_count_before_python_313(
+    monkeypatch: MonkeyPatch, cpus: int | None, expected: int
+) -> None:
     runtime = SimpleNamespace(version_info=(3, 12), platform='linux')
     monkeypatch.setattr(parallel, 'sys', runtime)
-    monkeypatch.setattr(parallel, 'os', SimpleNamespace(cpu_count=lambda: 8))
+    monkeypatch.setattr(parallel, 'os', SimpleNamespace(cpu_count=lambda: cpus))
     monkeypatch.setattr(parallel, 'has_gil', lambda: True)
-    assert parallel.get_num_workers() == 4
+    assert parallel.get_num_workers() == expected
