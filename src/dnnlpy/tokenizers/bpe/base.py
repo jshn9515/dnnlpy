@@ -401,7 +401,11 @@ class BPETrainerBase(Trainer):
         if isinstance(iterator, str):
             raise TypeError('Expected an iterator of texts, got str.')
 
-        return ((item,) if isinstance(item, str) else item for item in iterator)
+        for item in iterator:
+            if isinstance(item, str):
+                yield (item,)
+            else:
+                yield tuple(item)
 
     def _iter_words(self, texts: Sequence[str]) -> Iterator[str]:
         """Iterate over GPT-2 pre-tokens in a batch, skipping special tokens.
