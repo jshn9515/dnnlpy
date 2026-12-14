@@ -1,8 +1,11 @@
+import multiprocessing as mp
 import os
 import sys
 from functools import cache
+from multiprocessing.context import BaseContext
 
 __all__ = [
+    'get_context',
     'get_num_workers',
     'has_gil',
 ]
@@ -14,6 +17,15 @@ def has_gil() -> bool:
     if sys.version_info >= (3, 13):
         return sys._is_gil_enabled()
     return True
+
+
+@cache
+def get_context() -> BaseContext:
+    """Get a multiprocessing context with Python 3.14 behavior."""
+    if sys.platform in {'win32', 'darwin'}:
+        return mp.get_context('spawn')
+    else:
+        return mp.get_context('forkserver')
 
 
 def get_num_workers(num_workers: int | None = None) -> int:

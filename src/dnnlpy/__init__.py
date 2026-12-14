@@ -7,6 +7,7 @@ from .config import (
     set_seed as set_seed,
 )
 from .parallel import (
+    get_context as get_context,
     get_num_workers as get_num_workers,
     has_gil as has_gil,
 )
