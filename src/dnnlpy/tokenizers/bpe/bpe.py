@@ -88,8 +88,8 @@ class BPETokenizer(BPETokenizerBase):
         return cls(
             vocab,
             merges,
-            special_tokens=special_tokens,
-            ignore_case=ignore_case,
+            special_tokens=trainer.special_tokens,
+            ignore_case=trainer.ignore_case,
         )
 
 
