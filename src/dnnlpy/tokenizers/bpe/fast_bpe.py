@@ -1,0 +1,497 @@
+"""Byte-level BPE with threaded pre-tokenization and batch encoding."""
+
+from __future__ import annotations
+
+import heapq
+import sys
+import warnings
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from functools import lru_cache
+from itertools import pairwise
+from typing import Self, override
+
+from ...parallel import get_num_workers, has_gil
+from .base import BPETokenizerBase, BPETrainerBase
+from .utils import word_to_tokens
+
+type Pair = tuple[bytes, bytes]
+type Word = tuple[bytes, ...]
+type PairCounts = Counter[Pair]
+type WordCounts = Counter[Word]
+type Vocab = dict[int, bytes]
+type Merges = list[Pair]
+
+__all__ = [
+    'FastBPETokenizer',
+    'FastBPETrainer',
+]
+
+
+def _warn_if_gil_enabled() -> None:
+    """Warn if the current Python interpreter has a Global Interpreter Lock (GIL)."""
+    if has_gil():
+        warnings.warn(
+            'The current Python interpreter has a Global Interpreter Lock (GIL). '
+            'Using multiple threads may not improve performance. '
+            'Consider using a free-threaded Python or setting `num_workers=1`.',
+            UserWarning,
+            stacklevel=2,
+        )
+
+
+# TODO: Remove this function when Python 3.14 is the minimum supported version.
+def _buffered_map[T, R](
+    executor: Executor,
+    func: Callable[[T], R],
+    values: Iterable[T],
+    buffersize: int,
+) -> Iterator[R]:
+    """Map in input order while keeping at most ``buffersize`` pending futures.
+
+    This function is used on Python < 3.14, where ``Executor.map`` does not support the
+    ``buffersize`` argument.
+    """
+    from collections import deque
+
+    if buffersize < 1:
+        raise ValueError('`buffer_size` must be at least 1.')
+
+    it = iter(values)
+    pending: deque[Future[R]] = deque()
+
+    for _ in range(buffersize):
+        try:
+            value = next(it)
+        except StopIteration:
+            break
+        pending.append(executor.submit(func, value))
+
+    while pending:
+        future = pending.popleft()
+        yield future.result()
+        try:
+            value = next(it)
+        except StopIteration:
+            continue
+        pending.append(executor.submit(func, value))
+
+
+class FastBPETokenizer(BPETokenizerBase):
+    """A byte-level BPE tokenizer with cached and threaded batch encoding.
+
+    The BPE encoding algorithm is inherited from
+    :class:`~dnnlpy.tokenizers.bpe.base.BPETokenizerBase`. A bounded least-recently-used
+    (LRU) cache stores pre-token encodings.
+
+    :meth:`encode_batch` distributes independent texts across worker threads when
+    ``num_workers`` is greater than one. Single-text encoding runs on the calling
+    thread.
+
+    Args:
+        vocab (Vocab): Mapping from token IDs to token bytes.
+        merges (Merges): Token pairs in the order they were learned.
+        special_tokens (Iterable[str], optional): Special tokens to add to the
+            vocabulary. Defaults to no special tokens.
+        ignore_case (bool, optional): Whether to match the GPT-2 pattern
+            case-insensitively. Defaults to ``False``.
+        num_workers (int | None, optional): Number of worker threads to use. Defaults
+            to ``None`` to select the worker count from the available logical CPUs.
+        cache_size (int, optional): Maximum number of cached pre-tokens. Set to
+            zero to disable caching. Defaults to 65536.
+
+    Raises:
+        ValueError: If ``num_workers`` is less than one.
+        ValueError: If ``cache_size`` is negative.
+
+    Examples:
+        >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
+        >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=1)
+        >>> tokenizer.encode('ab')
+        [2]
+    """
+
+    def __init__(
+        self,
+        vocab: Vocab,
+        merges: Merges,
+        special_tokens: Iterable[str] = (),
+        ignore_case: bool = False,
+        num_workers: int | None = None,
+        cache_size: int = 65536,
+    ) -> None:
+        super().__init__(vocab, merges, special_tokens, ignore_case)
+        if cache_size < 0:
+            raise ValueError('`cache_size` must be non-negative.')
+
+        self.num_workers = get_num_workers(num_workers)
+        self.cache_size = cache_size
+        self._encode_cached = lru_cache(cache_size)(self._encode_uncached)
+
+    @override
+    @classmethod
+    def train_from_iterator(
+        cls,
+        iterator: Iterable[str | Sequence[str]],
+        vocab_size: int,
+        special_tokens: Iterable[str] = (),
+        ignore_case: bool = False,
+        num_workers: int | None = None,
+        cache_size: int = 65536,
+    ) -> Self:
+        """Train a tokenizer with :class:`FastBPETrainer`.
+
+        Args:
+            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
+            vocab_size (int): Maximum vocabulary size, including special tokens and the
+                256 single-byte tokens.
+            special_tokens (Iterable[str], optional): Special tokens to add to the
+                vocabulary. Defaults to no special tokens.
+            ignore_case (bool, optional): Whether to match the GPT-2 pattern
+                case-insensitively. Defaults to ``False``.
+            num_workers (int | None, optional): Number of worker threads to use.
+                Defaults to ``None`` to select the worker count from the available
+                logical CPUs.
+            cache_size (int, optional): Maximum number of cached pre-tokens. Set to
+                zero to disable caching. Defaults to 65536.
+
+        Returns:
+            Self: The trained tokenizer.
+
+        Raises:
+            TypeError: If ``iterator`` is a single string.
+            ValueError: If ``vocab_size`` cannot fit all special tokens and the 256
+                single-byte tokens.
+            ValueError: If ``num_workers`` is less than one.
+            ValueError: If ``cache_size`` is negative.
+
+        Warns:
+            UserWarning: If multiple threads are used and the GIL is enabled.
+
+        Examples:
+            >>> tokenizer = FastBPETokenizer.train_from_iterator(
+            ...     iter([['ab', 'ab']]), 257, num_workers=1
+            ... )
+            >>> tokenizer.encode('ab')
+            [256]
+        """
+        trainer = FastBPETrainer(
+            vocab_size,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+            num_workers=num_workers,
+        )
+        vocab, merges = trainer.train_from_iterator(iterator)
+        return cls(
+            vocab,
+            merges,
+            special_tokens=trainer.special_tokens,
+            ignore_case=trainer.ignore_case,
+            num_workers=trainer.num_workers,
+            cache_size=cache_size,
+        )
+
+    def _encode_uncached(self, word: str) -> tuple[int, ...]:
+        """Encode a pre-token without consulting the cache.
+
+        Args:
+            word (str): The pre-token to encode.
+
+        Returns:
+            tuple[int, ...]: The token IDs for the pre-token.
+        """
+        return tuple(super()._encode_word(word))
+
+    @override
+    def _encode_word(self, word: str) -> list[int]:
+        """Encode a pre-token using the LRU cache.
+
+        Args:
+            word (str): The pre-token to encode.
+
+        Returns:
+            list[int]: The token IDs for the pre-token.
+        """
+        return list(self._encode_cached(word))
+
+    def clear_cache(self) -> None:
+        """Clear all cached pre-token encodings.
+
+        Examples:
+            >>> tokenizer = FastBPETokenizer({0: b'a', 1: b'b'}, [], num_workers=1)
+            >>> tokenizer.encode('ab')
+            [0, 1]
+            >>> tokenizer.clear_cache()
+        """
+        self._encode_cached.cache_clear()
+
+    @override
+    def encode_batch(
+        self,
+        texts: Iterable[str],
+    ) -> list[list[int]]:
+        """Encode each text independently and return the results in input order.
+
+        With more than one worker, texts are encoded using a thread pool.
+
+        Args:
+            texts (Iterable[str]): The input texts.
+
+        Returns:
+            list[list[int]]: The token IDs for each text.
+
+        Raises:
+            TypeError: If ``texts`` is a single string.
+
+        Warns:
+            UserWarning: If multiple threads are used and the GIL is enabled.
+
+        Examples:
+            >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
+            >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=1)
+            >>> tokenizer.encode_batch(['ab', 'ba'])
+            [[2], [1, 0]]
+        """
+        if isinstance(texts, str):
+            raise TypeError('Expected an iterable of texts, got str.')
+
+        if self.num_workers == 1:
+            return super().encode_batch(texts)
+
+        _warn_if_gil_enabled()
+        with ThreadPoolExecutor(self.num_workers) as executor:
+            return list(executor.map(self.encode, texts))
+
+
+class FastBPETrainer(BPETrainerBase):
+    """Train a byte-level BPE vocabulary and merge list.
+
+    The vocabulary is initialized with the special tokens followed by the 256
+    single-byte values. Training then repeatedly merges the most frequent pair of
+    adjacent tokens, breaking ties by taking the lexicographically greater pair, until
+    the vocabulary reaches ``vocab_size`` or no pairs are left.
+
+    Training uses the same GPT-2 pre-tokenization as
+    :class:`~dnnlpy.tokenizers.bpe.bpe.BPETrainer`. It can count pre-tokens across
+    worker threads and updates pair frequencies incrementally after each merge.
+
+    Args:
+        vocab_size (int): Maximum vocabulary size, including special tokens and the
+            256 single-byte tokens.
+        special_tokens (Iterable[str], optional): Special tokens to add to the
+            vocabulary. Defaults to no special tokens.
+        ignore_case (bool, optional): Whether to match the GPT-2 pattern
+            case-insensitively. Defaults to ``False``.
+        num_workers (int | None, optional): Number of worker threads to use. Defaults
+            to ``None`` to select the worker count from the available logical CPUs.
+
+    Raises:
+        ValueError: If ``vocab_size`` cannot fit all special tokens and the 256
+            single-byte tokens.
+        ValueError: If ``num_workers`` is less than one.
+
+    Examples:
+        >>> trainer = FastBPETrainer(vocab_size=257, num_workers=1)
+        >>> vocab, merges = trainer.train_from_iterator(['ab'])
+        >>> vocab[256]
+        b'ab'
+    """
+
+    def __init__(
+        self,
+        vocab_size: int,
+        special_tokens: Iterable[str] = (),
+        ignore_case: bool = False,
+        num_workers: int | None = None,
+    ) -> None:
+        self.num_workers = get_num_workers(num_workers)
+        super().__init__(vocab_size, special_tokens, ignore_case)
+
+    def _count_words(self, texts: Sequence[str]) -> Counter[str]:
+        """Count GPT-2 pre-tokens in a batch of texts.
+
+        Special tokens are excluded from the counts. Each text is pre-tokenized
+        independently.
+
+        Args:
+            texts (Sequence[str]): The input texts.
+
+        Returns:
+            Counter[str]: The frequency of each pre-token.
+        """
+        return Counter(self._iter_words(texts))
+
+    @override
+    def pretokenize(self, iterator: Iterable[str | Sequence[str]]) -> WordCounts:
+        """Count GPT-2 pre-tokens in the input texts.
+
+        Each text is split at special tokens, which are excluded from the counts.
+        Each pre-token is represented as a tuple of single-byte UTF-8 tokens.
+        With more than one worker, batches are processed using a thread pool.
+
+        Args:
+            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
+
+        Returns:
+            WordCounts: The frequency of each pre-token.
+
+        Raises:
+            TypeError: If ``iterator`` is a single string.
+
+        Warns:
+            UserWarning: If multiple threads are used and the GIL is enabled.
+
+        Examples:
+            >>> trainer = FastBPETrainer(vocab_size=257, num_workers=1)
+            >>> trainer.pretokenize(['ab', 'ab'])
+            Counter({(b'a', b'b'): 2})
+        """
+        batches = self._iter_batches(iterator)
+        counter: Counter[str] = Counter()
+
+        if self.num_workers == 1:
+            for batch in batches:
+                counter.update(self._count_words(batch))
+        else:
+            _warn_if_gil_enabled()
+            with ThreadPoolExecutor(self.num_workers) as executor:
+                if sys.version_info >= (3, 14):
+                    for counts in executor.map(
+                        self._count_words,
+                        batches,
+                        buffersize=4 * self.num_workers,
+                    ):
+                        counter.update(counts)
+                else:
+                    for counts in _buffered_map(
+                        executor,
+                        self._count_words,
+                        batches,
+                        buffersize=4 * self.num_workers,
+                    ):
+                        counter.update(counts)
+
+        word_freq = {word_to_tokens(word): count for word, count in counter.items()}
+        return Counter(word_freq)
+
+    @override
+    def train_from_iterator(
+        self,
+        iterator: Iterable[str | Sequence[str]],
+    ) -> tuple[Vocab, Merges]:
+        """Train BPE on an iterator of texts.
+
+        The most frequent adjacent token pair is repeatedly merged until the vocabulary
+        reaches ``vocab_size`` or no mergeable pairs remain. Ties are broken by choosing
+        the lexicographically greater pair.
+
+        Pair frequencies and the pair-to-words index are updated incrementally after
+        each merge.
+
+        Args:
+            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
+
+        Returns:
+            tuple[Vocab, Merges]: The vocabulary and the merges in learned order.
+
+        Raises:
+            TypeError: If ``iterator`` is a single string.
+
+        Warns:
+            UserWarning: If multiple threads are used and the GIL is enabled.
+
+        Examples:
+            >>> trainer = FastBPETrainer(vocab_size=257, num_workers=1)
+            >>> vocab, merges = trainer.train_from_iterator(['ab'])
+            >>> merges
+            [(b'a', b'b')]
+        """
+        vocab = self._init_vocab()
+
+        word_freq = self.pretokenize(iterator)
+        words = list(word_freq)
+        freqs = [word_freq[word] for word in words]
+
+        # Weighted frequencies of adjacent token pairs.
+        pair_counts: defaultdict[Pair, int] = defaultdict(int)
+
+        # Inverted index mapping each pair to the words containing it.
+        pair_words: defaultdict[Pair, set[int]] = defaultdict(set)
+
+        for idx, word in enumerate(words):
+            freq = freqs[idx]
+            for pair in pairwise(word):
+                pair_counts[pair] += freq
+                pair_words[pair].add(idx)
+
+        # Max-heap of (count, pair): highest count first, ties go to the
+        # lexicographically greater pair, just like max(..., key=(count, pair)).
+        heap = [(count, pair) for pair, count in pair_counts.items()]
+        heapq.heapify_max(heap)
+
+        merges: Merges = []
+        while len(vocab) < self.vocab_size:
+            # Discard outdated heap entries using lazy deletion.
+            best_pair = None
+            while heap:
+                count, pair = heapq.heappop_max(heap)
+                if pair_counts.get(pair, 0) == count:
+                    best_pair = pair
+                    break
+
+            if best_pair is None:
+                break
+
+            # Assign a new token ID to the merged pair and add it to the vocabulary.
+            new_token = best_pair[0] + best_pair[1]
+            vocab[len(vocab)] = new_token
+            merges.append(best_pair)
+
+            # Only update words containing the selected pair.
+            changed: set[Pair] = set()
+            for idx in tuple(pair_words[best_pair]):
+                old = words[idx]
+                new = self._merge_word(old, best_pair)
+                freq = freqs[idx]
+
+                old_pairs = list(pairwise(old))
+                new_pairs = list(pairwise(new))
+
+                # Remove the old pair frequencies.
+                for pair in old_pairs:
+                    pair_counts[pair] -= freq
+
+                # Add the new pair frequencies.
+                for pair in new_pairs:
+                    pair_counts[pair] += freq
+
+                # Remove the word from pairs that disappeared.
+                for pair in set(old_pairs).difference(new_pairs):
+                    pair_words[pair].discard(idx)
+
+                # Register pairs appearing in the updated word.
+                for pair in new_pairs:
+                    pair_words[pair].add(idx)
+
+                changed.update(old_pairs)
+                changed.update(new_pairs)
+
+                words[idx] = new
+
+            # Push updated frequencies onto the heap. Outdated entries are removed
+            # lazily when they reach the top.
+            for pair in changed:
+                count = pair_counts[pair]
+                if count > 0:
+                    heapq.heappush_max(heap, (count, pair))
+                else:
+                    del pair_counts[pair]
+                    pair_words.pop(pair, None)
+
+            # Rebuild the heap if too many outdated entries accumulate.
+            if len(heap) > 4 * len(pair_counts):
+                heap = [(count, pair) for pair, count in pair_counts.items()]
+                heapq.heapify_max(heap)
+
+        return vocab, merges
