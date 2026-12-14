@@ -82,7 +82,7 @@ class FastBPETokenizer(BPETokenizerBase):
     """A byte-level BPE tokenizer with cached and threaded batch encoding.
 
     The BPE encoding algorithm is inherited from
-    :class:`~dnnlpy.tokenizers.bpe.base.BPETokenizerBase`. A bounded least-recently-used
+    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used
     (LRU) cache stores pre-token encodings.
 
     :meth:`encode_batch` distributes independent texts across worker threads when
@@ -273,8 +273,8 @@ class FastBPETrainer(BPETrainerBase):
     the vocabulary reaches ``vocab_size`` or no pairs are left.
 
     Training uses the same GPT-2 pre-tokenization as
-    :class:`~dnnlpy.tokenizers.bpe.bpe.BPETrainer`. It can count pre-tokens across
-    worker threads and updates pair frequencies incrementally after each merge.
+    :class:`~dnnlpy.tokenizers.BPETrainer`. It can count pre-tokens across worker
+    threads and updates pair frequencies incrementally after each merge.
 
     Args:
         vocab_size (int): Maximum vocabulary size, including special tokens and the

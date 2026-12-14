@@ -115,7 +115,7 @@ class BPETokenizerBase(Tokenizer):
             Self: The trained tokenizer.
 
         Examples:
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> tokenizer = BPETokenizer.train_from_iterator(['ab'], 257)
             >>> tokenizer.encode('ab')
             [256]
@@ -201,7 +201,7 @@ class BPETokenizerBase(Tokenizer):
             list[int]: The token IDs for the text.
 
         Examples:
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> tokenizer = BPETokenizer({0: b'a', 1: b'b', 2: b'ab'}, [(b'a', b'b')])
             >>> tokenizer.encode('abab')
             [2, 2]
@@ -232,7 +232,7 @@ class BPETokenizerBase(Tokenizer):
             list[list[int]]: The token IDs for each text.
 
         Examples:
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
             >>> tokenizer = BPETokenizer(vocab, [(b'a', b'b')])
             >>> tokenizer.encode_batch(['ab', 'ba'])
@@ -256,7 +256,7 @@ class BPETokenizerBase(Tokenizer):
             KeyError: If a token ID is missing from the vocabulary.
 
         Examples:
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> tokenizer = BPETokenizer({0: b'a', 1: b'b', 2: b'ab'}, [(b'a', b'b')])
             >>> tokenizer.decode([2, 0])
             'aba'
@@ -278,7 +278,7 @@ class BPETokenizerBase(Tokenizer):
         Examples:
             >>> from pathlib import Path
             >>> from tempfile import TemporaryDirectory
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> tokenizer = BPETokenizer({0: b'a'}, [])
             >>> with TemporaryDirectory() as directory:
             ...     path = Path(directory) / 'bpe.json'
@@ -313,7 +313,7 @@ class BPETokenizerBase(Tokenizer):
         Examples:
             >>> from pathlib import Path
             >>> from tempfile import TemporaryDirectory
-            >>> from dnnlpy.tokenizers.bpe import BPETokenizer
+            >>> from dnnlpy.tokenizers import BPETokenizer
             >>> tokenizer = BPETokenizer({0: b'a'}, [])
             >>> with TemporaryDirectory() as directory:
             ...     path = Path(directory) / 'bpe.json'
