@@ -63,7 +63,7 @@ class BPETokenizerBase(Tokenizer):
 
         # If any special token is not already in the vocabulary, add it with a new ID.
         seen = set(self.vocab.values())
-        for token in self.special_tokens_set:
+        for token in self.special_tokens:
             encoded = token.encode('utf-8')
             if encoded not in seen:
                 token_id = max(self.vocab, default=-1) + 1
