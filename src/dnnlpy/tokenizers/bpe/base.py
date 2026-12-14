@@ -70,7 +70,10 @@ class BPETokenizerBase(Tokenizer):
                 self.vocab[token_id] = encoded
                 seen.add(encoded)
 
-        self.token_to_id = {token: idx for idx, token in self.vocab.items()}
+        self.token_to_id: dict[bytes, int] = {}
+        for idx, token in self.vocab.items():
+            self.token_to_id.setdefault(token, idx)
+
         self.id_to_token = self.vocab
         self.merge_ranks = {pair: rank for rank, pair in enumerate(self.merges)}
 
