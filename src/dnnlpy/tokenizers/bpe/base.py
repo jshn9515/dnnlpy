@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from abc import abstractmethod
+from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from itertools import chain, pairwise
 from typing import Self, TypedDict, override
@@ -20,10 +21,35 @@ from .utils import (
     word_to_tokens,
 )
 
+type PairCounts = Counter[Pair]
+type WordCounts = Counter[Word]
+
 __all__ = [
     'BPETokenizerBase',
     'BPETrainerBase',
 ]
+
+
+def _merge_word(word: Word, pair: Pair) -> Word:
+    """Merge non-overlapping occurrences of ``pair`` from left to right.
+
+    Args:
+        word (Word): The word as a sequence of tokens.
+        pair (Pair): The pair to merge.
+
+    Returns:
+        Word: The word after merging, scanning left to right.
+    """
+    merged: list[bytes] = []
+    i = 0
+    while i < len(word):
+        if i + 1 < len(word) and (word[i], word[i + 1]) == pair:
+            merged.append(word[i] + word[i + 1])
+            i += 2
+        else:
+            merged.append(word[i])
+            i += 1
+    return tuple(merged)
 
 
 class BPEModel(TypedDict):
@@ -37,7 +63,7 @@ class BPEModel(TypedDict):
 
 
 class BPETokenizerBase(Tokenizer):
-    """Encode and decode text and serialize the trained BPE model.
+    """Encode text to token IDs and decode them back with a trained BPE model.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -138,35 +164,16 @@ class BPETokenizerBase(Tokenizer):
             if piece:
                 yield piece
 
-    def _merge_word(self, word: Word, pair: Pair) -> Word:
-        """Merge non-overlapping occurrences of ``pair`` from left to right.
+    _merge_word = staticmethod(_merge_word)
 
-        Args:
-            word (Word): The word as a sequence of tokens.
-            pair (Pair): The pair to merge.
-
-        Returns:
-            Word: The word after merging, scanning left to right.
-        """
-        merged: list[bytes] = []
-        i = 0
-        while i < len(word):
-            if i + 1 < len(word) and (word[i], word[i + 1]) == pair:
-                merged.append(word[i] + word[i + 1])
-                i += 2
-            else:
-                merged.append(word[i])
-                i += 1
-        return tuple(merged)
-
-    def _encode_word(self, word: str) -> list[int]:
+    def _encode_word(self, word: str) -> tuple[int, ...]:
         """Encode one pre-token by applying the merges in learned order.
 
         Args:
             word (str): The pre-token to encode.
 
         Returns:
-            list[int]: The token IDs for the pre-token.
+            tuple[int, ...]: The token IDs for the pre-token.
         """
         tokens = word_to_tokens(word)
 
@@ -186,9 +193,9 @@ class BPETokenizerBase(Tokenizer):
             pair = (tokens[idx], tokens[idx + 1])
 
             # Merge the pair in the tokens list.
-            tokens = list(self._merge_word(tuple(tokens), pair))
+            tokens = self._merge_word(tuple(tokens), pair)
 
-        return [self.token_to_id[token] for token in tokens]
+        return tuple(self.token_to_id[token] for token in tokens)
 
     @override
     def encode(self, text: str) -> list[int]:
@@ -222,6 +229,7 @@ class BPETokenizerBase(Tokenizer):
 
         return ids
 
+    @override
     def encode_batch(self, texts: Iterable[str]) -> list[list[int]]:
         """Encode each text independently and return the results in input order.
 
@@ -426,23 +434,53 @@ class BPETrainerBase(Trainer):
 
         return chain.from_iterable(map(self._gpt2_re.findall, pieces))
 
-    def _merge_word(self, word: Word, pair: Pair) -> Word:
-        """Merge non-overlapping occurrences of ``pair`` from left to right.
+    _merge_word = staticmethod(_merge_word)
+
+    @override
+    def pretokenize(
+        self,
+        iterator: Iterable[str | Sequence[str]],
+    ) -> WordCounts:
+        """Count GPT-2 pre-tokens in the input texts.
+
+        Each text is split at special tokens, which are excluded from the counts. Each
+        pre-token is represented as a tuple of single-byte UTF-8 tokens.
 
         Args:
-            word (Word): The word as a sequence of tokens.
-            pair (Pair): The pair to merge.
+            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
 
         Returns:
-            Word: The word after merging, scanning left to right.
+            WordCounts: The frequency of each pre-token.
+
+        Raises:
+            TypeError: If ``iterator`` is a single string.
         """
-        merged: list[bytes] = []
-        i = 0
-        while i < len(word):
-            if i + 1 < len(word) and (word[i], word[i + 1]) == pair:
-                merged.append(word[i] + word[i + 1])
-                i += 2
-            else:
-                merged.append(word[i])
-                i += 1
-        return tuple(merged)
+        word_freq: WordCounts = Counter()
+
+        for batch in self._iter_batches(iterator):
+            for word in self._iter_words(batch):
+                word_freq[word_to_tokens(word)] += 1
+
+        return word_freq
+
+    @override
+    @abstractmethod
+    def train_from_iterator(
+        self,
+        iterator: Iterable[str | Sequence[str]],
+    ) -> tuple[Vocab, Merges]:
+        """Train BPE on an iterator of texts.
+
+        The most frequent adjacent token pair is repeatedly merged until the vocabulary
+        reaches ``vocab_size`` or no mergeable pairs remain. Ties are broken by choosing
+        the lexicographically greater pair.
+
+        Args:
+            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
+
+        Returns:
+            tuple[Vocab, Merges]: The vocabulary and the merges in learned order.
+
+        Raises:
+            TypeError: If ``iterator`` is a single string.
+        """
