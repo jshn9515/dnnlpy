@@ -89,18 +89,15 @@ class FastBPETokenizer(BPETokenizerBase):
     cache stores pre-token encodings, so repeated pre-tokens skip the merge loop.
     :meth:`encode` and :meth:`encode_batch` share the cache.
 
+    Encoding runs on a single thread, as cached pre-token encoding is sufficiently fast
+    and does not benefit significantly from multithreading. The tokenizer has no worker
+    setting. Setting ``num_workers`` only affects training.
+
     .. note::
 
         Multithreaded training is recommended only on free-threaded Python builds. When
         the Global Interpreter Lock (GIL) is enabled, pass ``num_workers=1`` to
         :meth:`train_from_iterator` to avoid performance degradation.
-
-    .. note::
-
-        Encoding runs on a single thread, as cached pre-token encoding is sufficiently
-        fast and does not benefit significantly from multithreading. The tokenizer has
-        no worker setting. ``num_workers`` of :meth:`train_from_iterator` only affects
-        training.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
