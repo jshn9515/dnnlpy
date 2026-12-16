@@ -95,9 +95,9 @@ class FastBPETokenizer(BPETokenizerBase):
 
     .. note::
 
-        Multithreaded training is recommended only on free-threaded Python builds. When
-        the Global Interpreter Lock (GIL) is enabled, pass ``num_workers=1`` to
-        :meth:`train_from_iterator` to avoid performance degradation.
+        A free-threaded Python is recommended for optimal training performance. If the
+        Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` when calling
+        :meth:`train_from_iterator()` to avoid performance degradation.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -232,9 +232,9 @@ class FastBPETrainer(BPETrainerBase):
 
     .. note::
 
-        Multithreaded training is recommended only on free-threaded Python builds. When
-        the Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` to avoid
-        performance degradation.
+        A free-threaded Python is recommended for optimal training performance. If the
+        Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` when calling
+        :meth:`train_from_iterator()` to avoid performance degradation.
 
     Args:
         vocab_size (int): Maximum vocabulary size, including special tokens and the
