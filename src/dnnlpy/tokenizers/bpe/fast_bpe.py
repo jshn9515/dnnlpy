@@ -1,4 +1,4 @@
-"""Byte-level BPE with threaded pre-tokenization and batch encoding."""
+"""Byte-level BPE with threaded training and cached encoding."""
 
 from __future__ import annotations
 
@@ -82,15 +82,24 @@ def _buffered_map[T, R](
 
 
 class FastBPETokenizer(BPETokenizerBase):
-    """A byte-level BPE tokenizer with cached and threaded batch encoding.
+    """A byte-level BPE tokenizer with cached pre-token encoding.
 
     The BPE encoding algorithm is inherited from
     :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used
-    (LRU) cache stores pre-token encodings.
+    (LRU) cache stores pre-token encodings, so repeated pre-tokens skip the merge
+    loop. :meth:`encode` and :meth:`encode_batch` share the cache.
 
-    :meth:`encode_batch` distributes independent texts across worker threads when
-    ``num_workers`` is greater than one. Single-text encoding runs on the calling
-    thread.
+    .. note::
+
+        Multithreaded training is recommended only on free-threaded Python builds. When
+        the Global Interpreter Lock (GIL) is enabled, set attr:`num_workers=1` to avoid
+        performance degradation.
+
+    .. note::
+
+        Encoding runs on a single thread, as cached pre-token encoding is sufficiently
+        fast and does not benefit significantly from multithreading. :attr:`num_workers`
+        only affects training via :meth:`train_from_iterator`.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -99,10 +108,11 @@ class FastBPETokenizer(BPETokenizerBase):
             vocabulary. Defaults to no special tokens.
         ignore_case (bool, optional): Whether to match the GPT-2 pattern
             case-insensitively. Defaults to ``False``.
-        num_workers (int | None, optional): Number of worker threads to use. Defaults
-            to ``None`` to select the worker count from the available logical CPUs.
-        cache_size (int, optional): Maximum number of cached pre-tokens. Set to
-            zero to disable caching. Defaults to 65536.
+        num_workers (int | None, optional): Number of worker threads recorded for
+            training. Encoding does not use it. Defaults to ``None`` to select the
+            worker count from the available logical CPUs.
+        cache_size (int, optional): Maximum number of cached pre-tokens. Set to zero to
+            disable caching. Defaults to 65536.
 
     Raises:
         ValueError: If ``num_workers`` is less than one.
@@ -134,6 +144,9 @@ class FastBPETokenizer(BPETokenizerBase):
             raise ValueError('`cache_size` must be non-negative.')
 
         self.num_workers = get_num_workers(num_workers)
+        if self.num_workers > 1:
+            _warn_if_gil_enabled()
+
         self.cache_size = cache_size
         self._encode_cached = lru_cache(cache_size)(super()._encode_word)
 
@@ -162,9 +175,9 @@ class FastBPETokenizer(BPETokenizerBase):
                 vocabulary. Defaults to no special tokens.
             ignore_case (bool, optional): Whether to match the GPT-2 pattern
                 case-insensitively. Defaults to ``False``.
-            num_workers (int | None, optional): Number of worker threads to use.
-                Defaults to ``None`` to select the worker count from the available
-                logical CPUs.
+            num_workers (int | None, optional): Number of worker threads to use for
+                training. Defaults to ``None`` to select the worker count from the
+                available logical CPUs.
             cache_size (int, optional): Maximum number of cached pre-tokens. Set to
                 zero to disable caching. Defaults to 65536.
 
@@ -179,7 +192,7 @@ class FastBPETokenizer(BPETokenizerBase):
             ValueError: If ``cache_size`` is negative.
 
         Warns:
-            UserWarning: If multiple threads are used and the GIL is enabled.
+            UserWarning: If training uses multiple threads and the GIL is enabled.
 
         Examples:
             >>> tokenizer = FastBPETokenizer.train_from_iterator(
@@ -229,6 +242,12 @@ class FastBPETrainer(BPETrainerBase):
     :class:`~dnnlpy.tokenizers.BPETrainer`. It can count pre-tokens across worker
     threads and updates pair frequencies incrementally after each merge.
 
+    .. note::
+
+        Multithreaded training is recommended only on free-threaded Python builds. When
+        the Global Interpreter Lock (GIL) is enabled, set attr:`num_workers=1` to avoid
+        performance degradation.
+
     Args:
         vocab_size (int): Maximum vocabulary size, including special tokens and the
             256 single-byte tokens.
@@ -264,6 +283,9 @@ class FastBPETrainer(BPETrainerBase):
             ignore_case=ignore_case,
         )
         self.num_workers = get_num_workers(num_workers)
+        if self.num_workers > 1:
+            _warn_if_gil_enabled()
+
         self._local = threading.local()
 
     @overload
@@ -354,7 +376,6 @@ class FastBPETrainer(BPETrainerBase):
             for batch in batches:
                 counter.update(self._count_words(batch))
         else:
-            _warn_if_gil_enabled()
             with ThreadPoolExecutor(self.num_workers) as executor:
                 if sys.version_info >= (3, 14):
                     for counts in executor.map(
