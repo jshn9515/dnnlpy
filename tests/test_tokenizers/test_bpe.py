@@ -1,11 +1,14 @@
 import json
+import threading
 import warnings
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import regex as re
 from pytest import MonkeyPatch
 
 from dnnlpy import parallel
@@ -23,6 +26,8 @@ type Pair = tuple[bytes, bytes]
 type Word = tuple[bytes, ...]
 type Vocab = dict[int, bytes]
 type Merges = list[Pair]
+type Patten = tuple[re.Pattern[str], re.Pattern[str]]
+type Record = tuple[int, re.Pattern[str], re.Pattern[str]]
 
 CORPUS = [
     'low low low low low',
@@ -117,13 +122,15 @@ def test_trainer_rejects_single_string(
 
 
 def test_tokenizer_encode_example(tokenizer: BPETokenizerBase) -> None:
-    assert [tokenizer.vocab[i] for i in tokenizer.encode('newest')] == [b'ne', b'west']
+    actual = [tokenizer.vocab[i] for i in tokenizer.encode('newest')]
+    expected = [b'ne', b'west']
+    assert actual == expected
 
 
 def test_tokenizer_encode_batch(tokenizer: BPETokenizerBase) -> None:
-    assert tokenizer.encode_batch(iter(CORPUS)) == [
-        tokenizer.encode(text) for text in CORPUS
-    ]
+    single = [tokenizer.encode(text) for text in CORPUS]
+    batched = tokenizer.encode_batch(iter(CORPUS))
+    assert single == batched
 
 
 @pytest.mark.parametrize('count', [None, 1, 2], ids=['automatic', 'single', 'multiple'])
@@ -170,36 +177,124 @@ def test_fast_tokenizer_train_with_multiple_workers(
     assert tokenizer.merges == expected.merges
 
 
-@pytest.mark.parametrize(
-    'num_workers, gil_enabled, warning_count',
-    [
-        pytest.param(1, True, 0, id='single-worker'),
-        pytest.param(2, False, 0, id='threads-without-gil'),
-        pytest.param(2, True, 1, id='threads-with-gil'),
-    ],
-)
-def test_fast_tokenizer_encode_batch_worker_configuration(
-    monkeypatch: MonkeyPatch, num_workers: int, gil_enabled: bool, warning_count: int
+@pytest.mark.parametrize('ignore_case', [False, True], ids=['cased', 'ignore-case'])
+def test_fast_trainer_threads_use_own_patterns(
+    monkeypatch: MonkeyPatch, ignore_case: bool
 ) -> None:
-    monkeypatch.setattr(fast_bpe, 'has_gil', lambda: gil_enabled)
+    num_workers = 4
+    monkeypatch.setattr(fast_bpe, 'has_gil', lambda: False)
+    trainer = FastBPETrainer(300, SPECIAL, ignore_case, num_workers=num_workers)
+
+    assert trainer._gpt2_re is not None
+    assert trainer._special_re is not None
+
+    # Each worker blocks on its first batch until all workers have one, so every
+    # worker thread is running at once and takes part in the count.
+    barrier = threading.Barrier(num_workers)
+    first_call = threading.local()
+    lock = threading.Lock()
+
+    records: list[Record] = []
+    count_words = trainer._count_words
+
+    def recording_count_words(texts: Sequence[str]) -> Counter[str]:
+        if not getattr(first_call, 'done', False):
+            first_call.done = True
+            barrier.wait(timeout=10)
+
+        gpt2_re = trainer._get_pattern(trainer._gpt2_re)
+        special_re = trainer._get_pattern(trainer._special_re)
+
+        with lock:
+            if gpt2_re is not None and special_re is not None:
+                records.append((threading.get_ident(), gpt2_re, special_re))
+
+        return count_words(texts)
+
+    monkeypatch.setattr(trainer, '_count_words', recording_count_words)
+
+    batches = [[*CORPUS, f'low{SPECIAL[0]}NEWEST widest']] * (num_workers * 5)
+    counts = trainer.pretokenize(iter(batches))
+
+    # The threaded counts match a single-threaded count.
+    single = FastBPETrainer(300, SPECIAL, ignore_case, num_workers=1)
+    assert counts == single.pretokenize(iter(batches))
+
+    patterns: dict[int, Patten] = {}
+    for ident, gpt2_re, special_re in records:
+        # A thread reuses its own patterns for every batch it counts.
+        patterns.setdefault(ident, (gpt2_re, special_re))
+        assert patterns[ident][0] is gpt2_re
+        assert patterns[ident][1] is special_re
+
+    assert len(records) == len(batches)
+    assert len(patterns) == num_workers
+    assert threading.get_ident() not in patterns
+
+    for source in (trainer._gpt2_re, trainer._special_re):
+        compiled = []
+        for pair in patterns.values():
+            for p in pair:
+                if p.pattern == source.pattern:
+                    compiled.append(p)
+
+        # No thread shares the source pattern or another thread's pattern.
+        assert len(compiled) == num_workers
+        assert len({id(p) for p in compiled}) == num_workers
+        assert all(p is not source for p in compiled)
+        assert all(p.flags == source.flags for p in compiled)
+
+
+@pytest.mark.parametrize('num_workers', [1, 2], ids=['single-worker', 'multiple'])
+def test_fast_tokenizer_encode_batch_is_single_threaded(
+    monkeypatch: MonkeyPatch, num_workers: int
+) -> None:
+    # Encoding runs on the calling thread whatever `num_workers` is: it must not
+    # start a thread pool or warn about the GIL.
+    def no_thread_pool(*args: object, **kwargs: object) -> None:
+        raise AssertionError('`encode_batch` must not start a thread pool.')
+
+    monkeypatch.setattr(fast_bpe, 'ThreadPoolExecutor', no_thread_pool)
+    monkeypatch.setattr(fast_bpe, 'has_gil', lambda: True)
     vocab = {0: b'a', 1: b'b', 2: b'ab'}
     tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=num_workers)
 
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter('always')
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
         encoded = tokenizer.encode_batch(iter(['ba', 'ab', '']))
 
     assert encoded == [[1, 0], [2], []]
-    assert len(caught) == warning_count
-    if warning_count:
-        assert caught[0].category is UserWarning
-        assert 'Global Interpreter Lock' in str(caught[0].message)
 
 
-def test_fast_tokenizer_encode_batch_rejects_single_string() -> None:
-    tokenizer = FastBPETokenizer({0: b'a'}, [], num_workers=1)
-    with pytest.raises(TypeError, match='Expected an iterable of texts'):
-        tokenizer.encode_batch('a')
+@pytest.mark.parametrize('cache_size', [0, 1, 65536])
+def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
+    reference = BPETokenizer.train_from_iterator(
+        [CORPUS], 257 + 6, SPECIAL, ignore_case=True
+    )
+    tokenizer = FastBPETokenizer(
+        reference.vocab,
+        reference.merges,
+        reference.special_tokens,
+        ignore_case=True,
+        num_workers=1,
+        cache_size=cache_size,
+    )
+    texts = [*CORPUS, 'low newest<|endoftext|>widest', 'NEWEST Low', '']
+
+    # Encode twice so the second pass reads from the cache when there is one.
+    assert tokenizer.encode_batch(texts) == reference.encode_batch(texts)
+    assert tokenizer.encode_batch(texts) == reference.encode_batch(texts)
+
+    assert tokenizer.cache_size == cache_size
+    assert tokenizer._encode_cached.cache_info().currsize <= cache_size
+
+
+def test_fast_tokenizer_rejects_negative_cache_size() -> None:
+    with pytest.raises(ValueError, match='non-negative'):
+        FastBPETokenizer({0: b'a'}, [], num_workers=1, cache_size=-1)
+
+    with pytest.raises(ValueError, match='non-negative'):
+        FastBPETokenizer.train_from_iterator(['ab'], 257, num_workers=1, cache_size=-1)
 
 
 def test_fast_tokenizer_clear_cache() -> None:
