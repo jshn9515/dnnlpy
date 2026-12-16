@@ -85,21 +85,22 @@ class FastBPETokenizer(BPETokenizerBase):
     """A byte-level BPE tokenizer with cached pre-token encoding.
 
     The BPE encoding algorithm is inherited from
-    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used
-    (LRU) cache stores pre-token encodings, so repeated pre-tokens skip the merge
-    loop. :meth:`encode` and :meth:`encode_batch` share the cache.
+    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used (LRU)
+    cache stores pre-token encodings, so repeated pre-tokens skip the merge loop.
+    :meth:`encode` and :meth:`encode_batch` share the cache.
 
     .. note::
 
         Multithreaded training is recommended only on free-threaded Python builds. When
-        the Global Interpreter Lock (GIL) is enabled, set attr:`num_workers=1` to avoid
-        performance degradation.
+        the Global Interpreter Lock (GIL) is enabled, pass ``num_workers=1`` to
+        :meth:`train_from_iterator` to avoid performance degradation.
 
     .. note::
 
         Encoding runs on a single thread, as cached pre-token encoding is sufficiently
-        fast and does not benefit significantly from multithreading. :attr:`num_workers`
-        only affects training via :meth:`train_from_iterator`.
+        fast and does not benefit significantly from multithreading. The tokenizer has
+        no worker setting. ``num_workers`` of :meth:`train_from_iterator` only affects
+        training.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -108,19 +109,15 @@ class FastBPETokenizer(BPETokenizerBase):
             vocabulary. Defaults to no special tokens.
         ignore_case (bool, optional): Whether to match the GPT-2 pattern
             case-insensitively. Defaults to ``False``.
-        num_workers (int | None, optional): Number of worker threads recorded for
-            training. Encoding does not use it. Defaults to ``None`` to select the
-            worker count from the available logical CPUs.
         cache_size (int, optional): Maximum number of cached pre-tokens. Set to zero to
             disable caching. Defaults to 65536.
 
     Raises:
-        ValueError: If ``num_workers`` is less than one.
         ValueError: If ``cache_size`` is negative.
 
     Examples:
         >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
-        >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=1)
+        >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')])
         >>> tokenizer.encode('ab')
         [2]
     """
@@ -131,7 +128,6 @@ class FastBPETokenizer(BPETokenizerBase):
         merges: Merges,
         special_tokens: Iterable[str] = (),
         ignore_case: bool = False,
-        num_workers: int | None = None,
         cache_size: int = 65536,
     ) -> None:
         super().__init__(
@@ -142,10 +138,6 @@ class FastBPETokenizer(BPETokenizerBase):
         )
         if cache_size < 0:
             raise ValueError('`cache_size` must be non-negative.')
-
-        self.num_workers = get_num_workers(num_workers)
-        if self.num_workers > 1:
-            _warn_if_gil_enabled()
 
         self.cache_size = cache_size
         self._encode_cached = lru_cache(cache_size)(super()._encode_word)
@@ -213,7 +205,6 @@ class FastBPETokenizer(BPETokenizerBase):
             merges,
             special_tokens=trainer.special_tokens,
             ignore_case=trainer.ignore_case,
-            num_workers=trainer.num_workers,
             cache_size=cache_size,
         )
 
@@ -245,7 +236,7 @@ class FastBPETrainer(BPETrainerBase):
     .. note::
 
         Multithreaded training is recommended only on free-threaded Python builds. When
-        the Global Interpreter Lock (GIL) is enabled, set attr:`num_workers=1` to avoid
+        the Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` to avoid
         performance degradation.
 
     Args:
