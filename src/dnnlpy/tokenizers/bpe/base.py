@@ -341,7 +341,13 @@ class BPETokenizerBase(Tokenizer):
         merges = [(u2b(a), u2b(b)) for a, b in data['merges']]
         special_tokens = data.get('special_tokens', [])
         ignore_case = data.get('ignore_case', False)
-        return cls(vocab, merges, special_tokens, ignore_case)
+
+        return cls(
+            vocab,
+            merges,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+        )
 
 
 class BPETrainerBase(Trainer):
