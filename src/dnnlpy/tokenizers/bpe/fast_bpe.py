@@ -1,16 +1,19 @@
-"""Byte-level BPE with threaded pre-tokenization and batch encoding."""
+"""Byte-level BPE with threaded training and cached encoding."""
 
 from __future__ import annotations
 
 import heapq
 import sys
+import threading
 import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from functools import lru_cache
-from itertools import pairwise
-from typing import Self, override
+from itertools import chain, pairwise
+from typing import Self, overload, override
+
+import regex as re
 
 from ...parallel import get_num_workers, has_gil
 from .base import BPETokenizerBase, BPETrainerBase
@@ -79,15 +82,22 @@ def _buffered_map[T, R](
 
 
 class FastBPETokenizer(BPETokenizerBase):
-    """A byte-level BPE tokenizer with cached and threaded batch encoding.
+    """A byte-level BPE tokenizer with cached pre-token encoding.
 
     The BPE encoding algorithm is inherited from
-    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used
-    (LRU) cache stores pre-token encodings.
+    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used (LRU)
+    cache stores pre-token encodings, so repeated pre-tokens skip the merge loop.
+    :meth:`encode` and :meth:`encode_batch` share the cache.
 
-    :meth:`encode_batch` distributes independent texts across worker threads when
-    ``num_workers`` is greater than one. Single-text encoding runs on the calling
-    thread.
+    Encoding runs on a single thread, as cached pre-token encoding is sufficiently fast
+    and does not benefit significantly from multithreading. The tokenizer has no worker
+    setting. Setting ``num_workers`` only affects training.
+
+    .. note::
+
+        A free-threaded Python is recommended for optimal training performance. If the
+        Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` when calling
+        :meth:`train_from_iterator()` to avoid performance degradation.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -96,18 +106,15 @@ class FastBPETokenizer(BPETokenizerBase):
             vocabulary. Defaults to no special tokens.
         ignore_case (bool, optional): Whether to match the GPT-2 pattern
             case-insensitively. Defaults to ``False``.
-        num_workers (int | None, optional): Number of worker threads to use. Defaults
-            to ``None`` to select the worker count from the available logical CPUs.
-        cache_size (int, optional): Maximum number of cached pre-tokens. Set to
-            zero to disable caching. Defaults to 65536.
+        cache_size (int, optional): Maximum number of cached pre-tokens. Set to zero to
+            disable caching. Defaults to 65536.
 
     Raises:
-        ValueError: If ``num_workers`` is less than one.
         ValueError: If ``cache_size`` is negative.
 
     Examples:
         >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
-        >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=1)
+        >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')])
         >>> tokenizer.encode('ab')
         [2]
     """
@@ -118,16 +125,23 @@ class FastBPETokenizer(BPETokenizerBase):
         merges: Merges,
         special_tokens: Iterable[str] = (),
         ignore_case: bool = False,
-        num_workers: int | None = None,
         cache_size: int = 65536,
     ) -> None:
-        super().__init__(vocab, merges, special_tokens, ignore_case)
+        super().__init__(
+            vocab,
+            merges,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+        )
         if cache_size < 0:
             raise ValueError('`cache_size` must be non-negative.')
 
-        self.num_workers = get_num_workers(num_workers)
         self.cache_size = cache_size
-        self._encode_cached = lru_cache(cache_size)(self._encode_uncached)
+        self._encode_cached = lru_cache(cache_size)(super()._encode_word)
+
+    def clear_cache(self) -> None:
+        """Clear the LRU cache of pre-token encodings."""
+        self._encode_cached.cache_clear()
 
     @override
     @classmethod
@@ -150,9 +164,9 @@ class FastBPETokenizer(BPETokenizerBase):
                 vocabulary. Defaults to no special tokens.
             ignore_case (bool, optional): Whether to match the GPT-2 pattern
                 case-insensitively. Defaults to ``False``.
-            num_workers (int | None, optional): Number of worker threads to use.
-                Defaults to ``None`` to select the worker count from the available
-                logical CPUs.
+            num_workers (int | None, optional): Number of worker threads to use for
+                training. Defaults to ``None`` to select the worker count from the
+                available logical CPUs.
             cache_size (int, optional): Maximum number of cached pre-tokens. Set to
                 zero to disable caching. Defaults to 65536.
 
@@ -167,7 +181,7 @@ class FastBPETokenizer(BPETokenizerBase):
             ValueError: If ``cache_size`` is negative.
 
         Warns:
-            UserWarning: If multiple threads are used and the GIL is enabled.
+            UserWarning: If training uses multiple threads and the GIL is enabled.
 
         Examples:
             >>> tokenizer = FastBPETokenizer.train_from_iterator(
@@ -188,80 +202,20 @@ class FastBPETokenizer(BPETokenizerBase):
             merges,
             special_tokens=trainer.special_tokens,
             ignore_case=trainer.ignore_case,
-            num_workers=trainer.num_workers,
             cache_size=cache_size,
         )
 
-    def _encode_uncached(self, word: str) -> tuple[int, ...]:
-        """Encode a pre-token without consulting the cache.
-
-        Args:
-            word (str): The pre-token to encode.
-
-        Returns:
-            tuple[int, ...]: The token IDs for the pre-token.
-        """
-        return tuple(super()._encode_word(word))
-
     @override
-    def _encode_word(self, word: str) -> list[int]:
+    def _encode_word(self, word: str) -> tuple[int, ...]:
         """Encode a pre-token using the LRU cache.
 
         Args:
             word (str): The pre-token to encode.
 
         Returns:
-            list[int]: The token IDs for the pre-token.
+           tuple[int, ...]: The token IDs for the pre-token.
         """
-        return list(self._encode_cached(word))
-
-    def clear_cache(self) -> None:
-        """Clear all cached pre-token encodings.
-
-        Examples:
-            >>> tokenizer = FastBPETokenizer({0: b'a', 1: b'b'}, [], num_workers=1)
-            >>> tokenizer.encode('ab')
-            [0, 1]
-            >>> tokenizer.clear_cache()
-        """
-        self._encode_cached.cache_clear()
-
-    @override
-    def encode_batch(
-        self,
-        texts: Iterable[str],
-    ) -> list[list[int]]:
-        """Encode each text independently and return the results in input order.
-
-        With more than one worker, texts are encoded using a thread pool.
-
-        Args:
-            texts (Iterable[str]): The input texts.
-
-        Returns:
-            list[list[int]]: The token IDs for each text.
-
-        Raises:
-            TypeError: If ``texts`` is a single string.
-
-        Warns:
-            UserWarning: If multiple threads are used and the GIL is enabled.
-
-        Examples:
-            >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
-            >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')], num_workers=1)
-            >>> tokenizer.encode_batch(['ab', 'ba'])
-            [[2], [1, 0]]
-        """
-        if isinstance(texts, str):
-            raise TypeError('Expected an iterable of texts, got str.')
-
-        if self.num_workers == 1:
-            return super().encode_batch(texts)
-
-        _warn_if_gil_enabled()
-        with ThreadPoolExecutor(self.num_workers) as executor:
-            return list(executor.map(self.encode, texts))
+        return self._encode_cached(word)
 
 
 class FastBPETrainer(BPETrainerBase):
@@ -275,6 +229,12 @@ class FastBPETrainer(BPETrainerBase):
     Training uses the same GPT-2 pre-tokenization as
     :class:`~dnnlpy.tokenizers.BPETrainer`. It can count pre-tokens across worker
     threads and updates pair frequencies incrementally after each merge.
+
+    .. note::
+
+        A free-threaded Python is recommended for optimal training performance. If the
+        Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` when calling
+        :meth:`train_from_iterator()` to avoid performance degradation.
 
     Args:
         vocab_size (int): Maximum vocabulary size, including special tokens and the
@@ -305,8 +265,58 @@ class FastBPETrainer(BPETrainerBase):
         ignore_case: bool = False,
         num_workers: int | None = None,
     ) -> None:
+        super().__init__(
+            vocab_size,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+        )
         self.num_workers = get_num_workers(num_workers)
-        super().__init__(vocab_size, special_tokens, ignore_case)
+        if self.num_workers > 1:
+            _warn_if_gil_enabled()
+
+        self._local = threading.local()
+
+    @overload
+    def _get_pattern(self, source: None) -> None: ...
+    @overload
+    def _get_pattern(self, source: re.Pattern[str]) -> re.Pattern[str]: ...
+    def _get_pattern(self, source: re.Pattern[str] | None) -> re.Pattern[str] | None:
+        """Return the calling thread's compiled regex pattern."""
+        if source is None:
+            return None
+
+        patterns = getattr(self._local, 'patterns', None)
+        if patterns is None:
+            patterns = {}
+            self._local.patterns = patterns
+
+        if source not in patterns:
+            patterns[source] = re.compile(
+                source.pattern,
+                flags=source.flags,
+                cache_pattern=False,
+            )
+
+        return patterns[source]
+
+    @override
+    def _iter_words(self, texts: Sequence[str]) -> Iterator[str]:
+        """Iterate over GPT-2 pre-tokens in a batch, skipping special tokens.
+
+        Args:
+            texts (Sequence[str]): The input texts.
+
+        Returns:
+            Iterator[str]: The pre-tokens in input order.
+        """
+        pieces: Iterable[str] = texts
+        _special_re = self._get_pattern(self._special_re)
+        _gpt2_re = self._get_pattern(self._gpt2_re)
+
+        if _special_re is not None:
+            pieces = chain.from_iterable(map(_special_re.split, texts))
+
+        return chain.from_iterable(map(_gpt2_re.findall, pieces))
 
     def _count_words(self, texts: Sequence[str]) -> Counter[str]:
         """Count GPT-2 pre-tokens in a batch of texts.
@@ -354,7 +364,6 @@ class FastBPETrainer(BPETrainerBase):
             for batch in batches:
                 counter.update(self._count_words(batch))
         else:
-            _warn_if_gil_enabled()
             with ThreadPoolExecutor(self.num_workers) as executor:
                 if sys.version_info >= (3, 14):
                     for counts in executor.map(

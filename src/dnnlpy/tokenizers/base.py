@@ -35,6 +35,10 @@ class Tokenizer(ABC):
         """Encode a string into a list of token IDs."""
 
     @abstractmethod
+    def encode_batch(self, texts: Iterable[str]) -> list[list[int]]:
+        """Encode a batch of strings into a list of lists of token IDs."""
+
+    @abstractmethod
     def decode(self, token_ids: list[int]) -> str:
         """Decode a list of token IDs back into a string."""
 
