@@ -11,9 +11,14 @@ from collections.abc import Iterable, Sequence
 from itertools import pairwise
 from typing import Self, override
 
-from ..base import Merges, PairCounts, Vocab, WordCounts
 from .base import BPETokenizerBase, BPETrainerBase
-from .utils import word_to_tokens
+
+type Pair = tuple[bytes, bytes]
+type Word = tuple[bytes, ...]
+type PairCounts = Counter[Pair]
+type WordCounts = Counter[Word]
+type Vocab = dict[int, bytes]
+type Merges = list[Pair]
 
 __all__ = [
     'BPETokenizer',
@@ -44,6 +49,20 @@ class BPETokenizer(BPETokenizerBase):
         >>> tokenizer.encode('ab')
         [2]
     """
+
+    def __init__(
+        self,
+        vocab: Vocab,
+        merges: Merges,
+        special_tokens: Iterable[str] = (),
+        ignore_case: bool = False,
+    ) -> None:
+        super().__init__(
+            vocab,
+            merges,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+        )
 
     @override
     @classmethod
@@ -126,38 +145,20 @@ class BPETrainer(BPETrainerBase):
         b'ab'
     """
 
-    @override
-    def pretokenize(
+    def __init__(
         self,
-        iterator: Iterable[str | Sequence[str]],
-    ) -> WordCounts:
-        """Count GPT-2 pre-tokens in the input texts.
-
-        Each text is split at special tokens, which are excluded from the counts. Each
-        pre-token is represented as a tuple of single-byte UTF-8 tokens.
-
-        Args:
-            iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
-
-        Returns:
-            WordCounts: The frequency of each pre-token.
-
-        Raises:
-            TypeError: If ``iterator`` is a single string.
-
-        Examples:
-            >>> trainer = BPETrainer(vocab_size=257)
-            >>> trainer.pretokenize(['ab', 'ab'])
-            Counter({(b'a', b'b'): 2})
-        """
-        word_freq: WordCounts = Counter()
-        for batch in self._iter_batches(iterator):
-            for word in self._iter_words(batch):
-                word_freq[word_to_tokens(word)] += 1
-        return word_freq
+        vocab_size: int,
+        special_tokens: Iterable[str] = (),
+        ignore_case: bool = False,
+    ) -> None:
+        super().__init__(
+            vocab_size,
+            special_tokens=special_tokens,
+            ignore_case=ignore_case,
+        )
 
     def _count_pairs(self, word_freq: WordCounts) -> PairCounts:
-        """Sum, over all words, the frequency of each pair of adjacent tokens.
+        """Count the frequency of each adjacent pair in the words.
 
         Args:
             word_freq (WordCounts): Pre-token frequencies.
@@ -166,9 +167,11 @@ class BPETrainer(BPETrainerBase):
             PairCounts: The frequency of each adjacent pair.
         """
         pair_freq: PairCounts = Counter()
+
         for word, freq in word_freq.items():
             for pair in pairwise(word):
                 pair_freq[pair] += freq
+
         return pair_freq
 
     @override
@@ -203,12 +206,12 @@ class BPETrainer(BPETrainerBase):
         merges: Merges = []
 
         while len(vocab) < self.vocab_size:
-            pairs = self._count_pairs(word_freq)
-            if not pairs:
+            pair_freq = self._count_pairs(word_freq)
+            if not pair_freq:
                 break
 
             # Most frequent pair. Ties go to the lexicographically greater pair.
-            best_pair = max(pairs, key=lambda p: (pairs[p], p))
+            best_pair = max(pair_freq, key=lambda p: (pair_freq[p], p))
             merges.append(best_pair)
 
             # Assign a new token ID to the merged pair and add it to the vocabulary.
@@ -217,6 +220,7 @@ class BPETrainer(BPETrainerBase):
 
             # Merge the best pair in all words, updating their frequencies.
             new_word_freq: WordCounts = Counter()
+
             for word, freq in word_freq.items():
                 merged_word = self._merge_word(word, best_pair)
                 new_word_freq[merged_word] += freq

@@ -56,7 +56,7 @@ def unicode_to_bytes(text: str) -> bytes:
     return bytes(UNICODE_TO_BYTES[char] for char in text)
 
 
-@lru_cache(maxsize=256)
+@lru_cache(maxsize=65536)
 def word_to_tokens(word: str) -> tuple[bytes, ...]:
     """Convert a word (string) to a tuple of bytes using UTF-8 encoding."""
     return tuple(map(BYTE_ALPHABET.__getitem__, word.encode('utf-8')))
