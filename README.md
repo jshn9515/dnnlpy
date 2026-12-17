@@ -25,7 +25,7 @@ The package also includes code for Stanford courses such as CS221 and CS336. Cou
 ## Requirements
 
 - Python 3.12 or newer
-- PyTorch 2.15 or newer
+- PyTorch 2.16 or newer
 
 ## Installation
 
