@@ -404,7 +404,7 @@ class BPETrainerBase(Trainer):
         self,
         iterator: Iterable[str | Sequence[str]],
     ) -> Iterator[Sequence[str]]:
-        """Treat each standalone text as a batch of one.
+        """Batch the input texts, yielding tuples of texts.
 
         Args:
             iterator (Iterable[str | Sequence[str]]): Texts or batches of texts.
@@ -443,10 +443,7 @@ class BPETrainerBase(Trainer):
     _merge_word = staticmethod(_merge_word)
 
     @override
-    def pretokenize(
-        self,
-        iterator: Iterable[str | Sequence[str]],
-    ) -> WordCounts:
+    def pretokenize(self, iterator: Iterable[str | Sequence[str]]) -> WordCounts:
         """Count GPT-2 pre-tokens in the input texts.
 
         Each text is split at special tokens, which are excluded from the counts. Each
