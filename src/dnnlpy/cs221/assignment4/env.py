@@ -134,15 +134,16 @@ class NumberLineEnv(gym.Env):
 
 
 class CustomMountainCarEnv(MountainCarEnv):
-    """A custom implementation of the MountainCar environment with adjustable parameters.
+    """A custom implementation of the MountainCar environment with adjustable
+    parameters.
 
     This class extends the original MountainCarEnv from Gymnasium, allowing users to
     customize various parameters such as position limits, speed limits, goal position,
     and more. It also modifies the reward function to provide a shaped reward based on
     the car's position and velocity, rather than the original sparse reward structure.
 
-    For more details on the original MountainCar environment, refer to the MountainCarEnv
-    documentation in the Gymnasium library.
+    For more details on the original MountainCar environment, refer to the
+    MountainCarEnv documentation in the Gymnasium library.
 
     Args:
         min_position (float, optional): Minimum position of the car. Defaults to -1.2.
@@ -154,17 +155,17 @@ class CustomMountainCarEnv(MountainCarEnv):
             successful. Defaults to 0.0.
         force (float, optional): The force applied to the car when an action is taken.
             Defaults to 0.001.
-        gravity (float, optional): The gravitational constant affecting the car's movement.
-            Defaults to 0.0025.
+        gravity (float, optional): The gravitational constant affecting the car's
+            movement. Defaults to 0.0025.
         render_mode (RenderMode, optional): The mode in which to render the environment.
             Can be 'human' for rendering to the screen, 'rgb_array' for returning an RGB
             array, or ``None`` for no rendering. Defaults to ``None``.
         screen_width (int, optional): Width of the rendering window in pixels. Defaults
             to 800.
-        screen_height (int, optional): Height of the rendering window in pixels. Defaults
-            to 600.
-        seed (int, optional): Seed for the random number generator. If ``None``, the random
-            number generator will be initialized randomly. Defaults to ``None``.
+        screen_height (int, optional): Height of the rendering window in pixels.
+            Defaults to 600.
+        seed (int, optional): Seed for the random number generator. If ``None``, the
+            random number generator will be initialized randomly. Defaults to ``None``.
     """
 
     def __init__(
@@ -230,16 +231,16 @@ class CustomMountainCarEnv(MountainCarEnv):
     def reward(self, state: np.ndarray) -> float:
         """Compute the reward for transitioning to the given continuous state.
 
-        Replaces the original reward with a shaped reward based on the car's position relative
-        to the maximum position and the magnitude of its velocity.
+        Replaces the original reward with a shaped reward based on the car's position
+        relative to the maximum position and the magnitude of its velocity.
 
         Args:
-            state (np.ndarray): Continuous state after the transition, containing the car's
-                position and velocity.
+            state (np.ndarray): Continuous state after the transition, containing the
+                car's position and velocity.
 
         Returns:
-            float: Shaped reward for ``MountainCar`` environments, or the original reward for
-            other environments.
+            float: Shaped reward for ``MountainCar`` environments, or the original
+                reward for other environments.
         """
         position_reward = -(self.high[0] - state[0])
         velocity_reward = -(self.high[1] - np.abs(state[1]))

@@ -146,7 +146,8 @@ class NumberLineMDP(MDP[int, int]):
         """Takes action in the current state and returns :class:`MDPTransition`.
 
         Args:
-            action (int): The action to take. Must be either 0 (move right) or 1 (move left).
+            action (int): The action to take. Must be either 0 (move right) or 1 (move
+                left).
 
         Returns:
             MDPTransition: A transition object containing the previous state, action,

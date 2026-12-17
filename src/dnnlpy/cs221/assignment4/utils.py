@@ -36,8 +36,8 @@ def polynomial_feature_extractor(
     interaction terms. For a two-dimensional state, the result has
     ``(degree + 1) ** 2`` features.
 
-    For example, we have a 3D state :math:`(x, y, z)` with degree 2, and scale :math:`[2, 1, 1]`,
-    the output will include features like:
+    For example, we have a 3D state :math:`(x, y, z)` with degree 2, and scale
+    :math:`[2, 1, 1]`, the output will include features like:
 
     .. math::
 
@@ -46,21 +46,22 @@ def polynomial_feature_extractor(
     Args:
         state (np.ndarray): A state vector. The default scale assumes two dimensions.
         degree (int, optional): The maximum power per state dimension. Defaults to 3.
-        scale (npt.ArrayLike, optional): An optional scaling factor for each dimension of
-            the state. If provided, each dimension of the state will be multiplied by the
-            corresponding scale factor before computing the polynomial features. If not
-            provided, the default is ``[1, 15]`` for raw states and ``[1, 1]`` for
+        scale (npt.ArrayLike, optional): An optional scaling factor for each dimension
+            of the state. If provided, each dimension of the state will be multiplied by
+            the corresponding scale factor before computing the polynomial features. If
+            not provided, the default is ``[1, 15]`` for raw states and ``[1, 1]`` for
             normalized states.
-        low (np.ndarray, optional): The lower bound of the state space for normalization.
-            Provide with ``high`` to normalize the state to ``[0, 1]`` before scaling.
-            Defaults to ``None``.
-        high (np.ndarray, optional): The upper bound of the state space for normalization.
-            Provide with ``low`` to normalize the state to ``[0, 1]`` before scaling.
-            Defaults to ``None``.
+        low (np.ndarray, optional): The lower bound of the state space for
+            normalization. Provide with ``high`` to normalize the state to ``[0, 1]``
+            before scaling. Defaults to ``None``.
+        high (np.ndarray, optional): The upper bound of the state space for
+            normalization. Provide with ``low`` to normalize the state to ``[0, 1]``
+            before scaling. Defaults to ``None``.
 
     Returns:
-        np.ndarray: A 1D array containing the polynomial features of the input state, including
-        all combinations of the state dimensions up to the specified degree.
+        np.ndarray: A 1D array containing the polynomial features of the input state,
+            including all combinations of the state dimensions up to the specified
+            degree.
     """
     if (low is None) ^ (high is None):
         raise AssertionError('`low` and `high` must both be provided or both be None.')
@@ -89,7 +90,8 @@ def fourier_feature_extractor(
     low: Array1D | None = None,
     high: Array1D | None = None,
 ) -> Array1D:
-    r"""Extracts Fourier features from the given state up to the specified maximum coefficient.
+    r"""Extracts Fourier features from the given state up to the specified maximum
+    coefficient.
 
     The extractor combines coefficients from zero through ``max_coeff`` for each
     state dimension. For a two-dimensional state, the result has
@@ -104,21 +106,22 @@ def fourier_feature_extractor(
         state (np.ndarray): A state vector. The default scale assumes two dimensions.
         max_coeff (int, optional): The maximum coefficient for the Fourier features.
             Defaults to 5.
-        scale (npt.ArrayLike, optional): An optional scaling factor for each dimension of
-            the state. If provided, each dimension of the state will be multiplied by the
-            corresponding scale factor before computing the Fourier features. If not
+        scale (npt.ArrayLike, optional): An optional scaling factor for each dimension
+            of the state. If provided, each dimension of the state will be multiplied by
+            the corresponding scale factor before computing the Fourier features. If not
             provided, the default is ``[1, 15]`` for raw states and ``[1, 1]`` for
             normalized states.
-        low (np.ndarray, optional): The lower bound of the state space for normalization.
-            Provide with ``high`` to normalize the state to ``[0, 1]`` before scaling.
-            Defaults to ``None``.
-        high (np.ndarray, optional): The upper bound of the state space for normalization.
-            Provide with ``low`` to normalize the state to ``[0, 1]`` before scaling.
-            Defaults to ``None``.
+        low (np.ndarray, optional): The lower bound of the state space for
+            normalization. Provide with ``high`` to normalize the state to ``[0, 1]``
+            before scaling. Defaults to ``None``.
+        high (np.ndarray, optional): The upper bound of the state space for
+            normalization. Provide with ``low`` to normalize the state to ``[0, 1]``
+            before scaling. Defaults to ``None``.
 
     Returns:
-        np.ndarray: A 1D array containing the Fourier features of the input state, including
-        all combinations of the state dimensions up to the specified maximum coefficient.
+        np.ndarray: A 1D array containing the Fourier features of the input state,
+            including all combinations of the state dimensions up to the specified
+            maximum coefficient.
     """
     if (low is None) ^ (high is None):
         raise AssertionError('`low` and `high` must both be provided or both be None.')
@@ -146,8 +149,8 @@ def _get_action[StateT, ActionT](
     explore: bool,
     eval_mode: EvalMode = 'sample',
 ) -> ActionT | None:
-    """Gets an action from the RL algorithm, handling the case where no feasible action is
-    available.
+    """Gets an action from the RL algorithm, handling the case where no feasible action
+    is available.
     """
     from .algorithms import PolicyGradient
 
@@ -178,30 +181,32 @@ def simulate[StateT, ActionT](
     verbose: bool = True,
     demo: bool = False,
 ) -> Array1D:
-    """Runs a simulation of the given MDP and RL algorithm for a specified number of trials.
+    """Runs a simulation of the given MDP and RL algorithm for a specified number of
+    trials.
 
-    On each trial, the RL algorithm interacts with the MDP according to its dynamics, and
-    the discounted reward is calculated for each trial. A trial ends when a terminal state
-    is reached, a transition is truncated, the MDP's time limit is reached, or when the
-    RL algorithm returns ``None`` for an action (problem 5c).
+    On each trial, the RL algorithm interacts with the MDP according to its dynamics,
+    and the discounted reward is calculated for each trial. A trial ends when a terminal
+    state is reached, a transition is truncated, the MDP's time limit is reached, or
+    when the RL algorithm returns ``None`` for an action (problem 5c).
 
     Args:
         mdp (MDP): The Markov Decision Process to simulate.
         rl (RLAlgorithm): The reinforcement learning algorithm to be simulated.
         num_episodes (int, optional): The number of episodes to run. Defaults to 100.
-        train (bool, optional): Whether to allow the RL algorithm to learn from feedback.
-            Defaults to ``True``.
-        eval_mode (EvalMode, optional): The evaluation mode for the RL algorithm. For Policy
-            Gradient agents, this can be either ``sample`` (sample actions from the policy
-            distribution) or ``greedy`` (select the action with the highest probability).
-            Defaults to ``sample``.
-        verbose (bool, optional): Whether to print progress information during the simulation.
-            Defaults to ``True``.
-        demo (bool, optional): Whether to render the MDP environment during the simulation.
-            Defaults to ``False``.
+        train (bool, optional): Whether to allow the RL algorithm to learn from
+            feedback. Defaults to ``True``.
+        eval_mode (EvalMode, optional): The evaluation mode for the RL algorithm. For
+            Policy Gradient agents, this can be either ``sample`` (sample actions from
+            the policy distribution) or ``greedy`` (select the action with the highest
+            probability). Defaults to ``sample``.
+        verbose (bool, optional): Whether to print progress information during the
+            simulation. Defaults to ``True``.
+        demo (bool, optional): Whether to render the MDP environment during the
+            simulation. Defaults to ``False``.
 
     Returns:
-        np.ndarray: A 1D array containing the discounted rewards obtained from each trial.
+        np.ndarray: A 1D array containing the discounted rewards obtained from each
+            trial.
     """
     total_rewards: list[float] = []  # The discounted rewards we get on each trial
 

@@ -50,8 +50,8 @@ class RLAlgorithm[StateT, ActionT](ABC):
 
         Args:
             state (StateT): The current state.
-            explore (bool, optinal): Whether to allow exploration during action selection.
-                Defaults to ``True``.
+            explore (bool, optinal): Whether to allow exploration during action
+                selection. Defaults to ``True``.
 
         Returns:
             ActionT | None: The selected action. If no valid action is available, return
@@ -64,8 +64,8 @@ class RLAlgorithm[StateT, ActionT](ABC):
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
 
 
@@ -95,9 +95,9 @@ class FixedRLAlgorithm[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
     @override
     def get_action(self, state: StateT, explore: bool = True) -> ActionT:
-        r"""Return the action for the given state according to the fixed policy :math:`\pi`.
-        If :attr:`explore` is ``True``, it may return a random action with probability
-        :math:`\epsilon`.
+        r"""Return the action for the given state according to the fixed policy
+        :math:`\pi`. If :attr:`explore` is ``True``, it may return a random action with
+        probability :math:`\epsilon`.
 
         Args:
             state (StateT): The current state of the MDP.
@@ -148,8 +148,8 @@ class RandomRLAlgorithm[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
     @override
     def step(self, transition: MDPTransition[StateT, ActionT]) -> None:
-        """This method does nothing because the :class:`RandomRLAlgorithm` does not learn
-        from feedback.
+        """This method does nothing because the :class:`RandomRLAlgorithm` does not
+        learn from feedback.
         """
 
 
@@ -166,19 +166,19 @@ class ValueIteration:
         \sum_{s'} P(s' \mid s, a)
         \left[R(s, a, s') + \gamma V_k(s')\right]
 
-    where :math:`P(s' \mid s, a)` is the transition probability, :math:`R(s, a, s')` is the
-    reward associated with the transition, :math:`\gamma` is the discount factor, and
-    :math:`\mathcal{A}(s)` is the set of valid actions in state :math:`s`.
+    where :math:`P(s' \mid s, a)` is the transition probability, :math:`R(s, a, s')` is
+    the reward associated with the transition, :math:`\gamma` is the discount factor,
+    and :math:`\mathcal{A}(s)` is the set of valid actions in state :math:`s`.
 
-    The iteration continues until the maximum change in state values falls below the convergence
-    threshold :math:`\epsilon`:
+    The iteration continues until the maximum change in state values falls below the
+    convergence threshold :math:`\epsilon`:
 
     .. math::
 
         \max_s |V_{k+1}(s) - V_k(s)| < \epsilon
 
-    After convergence, the optimal policy is obtained by selecting the action that maximizes
-    the expected return:
+    After convergence, the optimal policy is obtained by selecting the action that
+    maximizes the expected return:
 
     .. math::
 
@@ -189,11 +189,13 @@ class ValueIteration:
     Args:
         transitions (np.ndarray): Transition probabilities with shape ``(num_states,
             num_actions, num_states)``.
-        rewards (np.ndarray): Rewards with shape ``(num_states, num_actions, num_states)``.
+        rewards (np.ndarray): Rewards with shape
+            ``(num_states, num_actions, num_states)``.
         discount (float): Discount factor :math:`\gamma` for future rewards.
-        epsilon (float, optional): Convergence threshold for value iteration. Defaults to 0.001.
-        action_mask (np.ndarray, optional): Boolean mask indicating valid actions for each
-            state with shape ``(num_states, num_actions)``. Defaults to ``None``.
+        epsilon (float, optional): Convergence threshold for value iteration. Defaults
+            to 0.001.
+        action_mask (np.ndarray, optional): Boolean mask indicating valid actions for
+            each state with shape ``(num_states, num_actions)``. Defaults to ``None``.
     """
 
     def __init__(
@@ -223,7 +225,8 @@ class ValueIteration:
         self.state_mask = np.any(action_mask, axis=1)
 
     def get_q(self) -> Array2D:
-        r"""Compute Q-values for all state-action pairs using the current value function.
+        r"""Compute Q-values for all state-action pairs using the current value
+        function.
 
         The Q-value for a state-action pair is defined as the expected return of taking
         that action in that state and following the current value function thereafter:
@@ -248,9 +251,10 @@ class ValueIteration:
     def compute_policy(self) -> Array1D:
         r"""Compute the optimal policy using value iteration.
 
-        Iteratively updates the value function using the Bellman optimality equation until
-        the maximum change in state values is below :math:`\epsilon`. The policy is then
-        extracted by selecting the action with the highest Q-value in each state.
+        Iteratively updates the value function using the Bellman optimality equation
+        until the maximum change in state values is below :math:`\epsilon`. The policy
+        is then extracted by selecting the action with the highest Q-value in each
+        state.
 
         The optimal value function and policy are defined as:
 
@@ -264,7 +268,8 @@ class ValueIteration:
         States without valid actions keep value zero and receive policy index ``-1``.
 
         Returns:
-            np.ndarray: Optimal action indices for each state with shape ``(num_states,)``.
+            np.ndarray: Optimal action indices for each state with shape
+                ``(num_states,)``.
         """
         while True:
             q_values = self.get_q()
@@ -288,9 +293,9 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
     r"""A model-based RL agent that learns an empirical environment model.
 
     This agent is **model-based** because it explicitly estimates the environment's
-    transition probabilities and expected rewards from observed transitions. The estimated
-    model is then used for planning via value iteration, rather than directly learning a
-    policy or value function from sampled rewards.
+    transition probabilities and expected rewards from observed transitions. The
+    estimated model is then used for planning via value iteration, rather than directly
+    learning a policy or value function from sampled rewards.
 
     Given observed transitions :math:`(s, a, r, s')`, the transition model is estimated
     using empirical frequencies:
@@ -299,8 +304,8 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
 
         \hat{P}(s' \mid s, a) = \frac{N(s, a, s')}{\sum_{x} N(s, a, x)}
 
-    where :math:`N(s, a, s')` is the number of observed transitions from state :math:`s` to
-    :math:`s'` after taking action :math:`a`.
+    where :math:`N(s, a, s')` is the number of observed transitions from state :math:`s`
+    to :math:`s'` after taking action :math:`a`.
 
     The expected reward for each observed transition is estimated as:
 
@@ -308,19 +313,20 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
 
         \hat{R}(s, a, s') = \frac{\sum_{i=1}^{N(s,a,s')} r_i}{N(s, a, s')}
 
-    where :math:`r_i` is the reward observed on the :math:`i`-th occurrence of the transition
-    :math:`(s, a, s')`.
+    where :math:`r_i` is the reward observed on the :math:`i`-th occurrence of the
+    transition :math:`(s, a, s')`.
 
-    Unobserved transitions and state-action pairs are assigned zero estimates. Only observed
-    state-action pairs are considered valid during planning.
+    Unobserved transitions and state-action pairs are assigned zero estimates. Only
+    observed state-action pairs are considered valid during planning.
 
-    At :attr:`calc_val_iter_every` intervals, value iteration is applied to the estimated
-    environment model :math:`(\hat{P}, \hat{R})` to compute an improved policy.
+    At :attr:`calc_val_iter_every` intervals, value iteration is applied to the
+    estimated environment model :math:`(\hat{P}, \hat{R})` to compute an improved
+    policy.
 
-    During training, an epsilon-greedy strategy balances exploration and exploitation. The
-    exploration probability follows a predefined schedule: initially performing random
-    exploration, then using the configured :math:`\epsilon`, and eventually decaying the
-    exploration probability logarithmically.
+    During training, an epsilon-greedy strategy balances exploration and exploitation.
+    The exploration probability follows a predefined schedule: initially performing
+    random exploration, then using the configured :math:`\epsilon`, and eventually
+    decaying the exploration probability logarithmically.
 
     Args:
         actions (list[ActionT]): A list of possible actions.
@@ -328,8 +334,8 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
         num_states (int): Total number of discrete states available.
         calc_val_iter_every (int, optional): Run value iteration every this many steps.
             Defaults to 10000.
-        epsilon (float, optional): The epsilon value indicating how frequently the policy
-            returns a random action. Defaults to 0.2.
+        epsilon (float, optional): The epsilon value indicating how frequently the
+            policy returns a random action. Defaults to 0.2.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -342,7 +348,9 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
         epsilon: float = 0.2,
         seed: int | None = None,
     ):
-        """Initialize the ``ModelBasedMonteCarlo`` agent with the specified parameters."""
+        """Initialize the ``ModelBasedMonteCarlo`` agent with the specified
+        parameters.
+        """
         self.actions = list(dict.fromkeys(actions))
         self.discount = discount
         self.num_states = num_states
@@ -360,28 +368,29 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
         # S: [s, a] -> whether we have ever observed that (s, a) pair
         self.valid_actions = np.zeros((num_states, self.num_actions), dtype=np.bool)
 
-        # pi_indices: [s] -> index of the action in self.actions for state s, or -1 if no action
+        # pi_indices: [s] -> index of the action in self.actions for state s, or -1 if
+        # no action
         self.pi_indices = np.full(num_states, -1, dtype=np.int8)
 
     @override
     def get_action(self, state: int, explore: bool = True) -> ActionT:
         r"""Select an action for the given state using an epsilon-greedy policy.
 
-        During training, the agent balances exploration and exploitation. With probability
-        :math:`\epsilon`, a random action is selected; otherwise, the action specified
-        by the current policy is chosen.
+        During training, the agent balances exploration and exploitation. With
+        probability :math:`\epsilon`, a random action is selected; otherwise, the action
+        specified by the current policy is chosen.
 
         During evaluation, the agent follows the current policy without exploration. If
         no action has been assigned to the given state, a random action is selected as a
         fallback.
 
-        The exploration probability may be adjusted dynamically according to a predefined
-        exploration schedule.
+        The exploration probability may be adjusted dynamically according to a
+        predefined exploration schedule.
 
         Args:
             state (int): The current environment state index.
-            explore (bool, optional): Whether to enable exploration during action selection.
-                Defaults to ``True``.
+            explore (bool, optional): Whether to enable exploration during action
+                selection. Defaults to ``True``.
 
         Returns:
             ActionT: The action selected by the agent.
@@ -409,16 +418,17 @@ class ModelBasedMonteCarlo[ActionT](RLAlgorithm[int, ActionT]):
 
         This function records the transition count and accumulated reward for each
         ``(state, action, next_state)`` tuple. At :attr:`calc_val_iter_every` intervals,
-        it estimates the transition probabilities and expected rewards from the collected
-        observations, then runs value iteration on the estimated model to update the policy.
+        it estimates the transition probabilities and expected rewards from the
+        collected observations, then runs value iteration on the estimated model to
+        update the policy.
 
         The resulting policy is stored as action indices in ``self.pi_indices``, with
         ``-1`` indicating states without a valid action.
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         s = transition.state
         a = self.actions.index(transition.action)
@@ -464,7 +474,8 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
 
     This is a **model-free** method. The agent maintains a Q-table that estimates the
     optimal action-value function :math:`Q^*(s, a)` for each state-action pair. Q-values
-    are updated incrementally using observed transitions and the Bellman optimality equation:
+    are updated incrementally using observed transitions and the Bellman optimality
+    equation:
 
     .. math::
 
@@ -474,9 +485,9 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
     where :math:`\alpha` is the learning rate and :math:`\gamma` is the discount factor.
     For terminal states, the bootstrap term is omitted.
 
-    The agent uses an epsilon-greedy strategy for action selection, balancing exploration
-    and exploitation during training. Both the exploration probability :math:`\epsilon` and
-    learning rate :math:`\alpha` follow predefined decay schedules.
+    The agent uses an epsilon-greedy strategy for action selection, balancing
+    exploration and exploitation during training. Both the exploration probability
+    :math:`\epsilon` and learning rate :math:`\alpha` follow predefined decay schedules.
 
     Args:
         actions (list[ActionT]): A list of possible actions.
@@ -484,7 +495,8 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
         num_states (int): Total number of discrete states available.
         epsilon (float, optional): The epsilon value indicating how frequently the agent
             selects a random action. Defaults to 0.2.
-        initial_q (float, optional): Initial value of all Q-table entries. Defaults to 0.
+        initial_q (float, optional): Initial value of all Q-table entries. Defaults to
+            0.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -513,22 +525,22 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
     def get_action(self, state: int, explore: bool = True) -> ActionT:
         r"""Select an action for the given state using an epsilon-greedy policy.
 
-        During training, the agent balances exploration and exploitation. With probability
-        :math:`\epsilon`, a random action is selected; otherwise, the action with the
-        highest estimated Q-value is chosen.
+        During training, the agent balances exploration and exploitation. With
+        probability :math:`\epsilon`, a random action is selected; otherwise, the action
+        with the highest estimated Q-value is chosen.
 
-        During evaluation, the agent selects the action with the highest estimated Q-value
-        without exploration. Ties are resolved by selecting the first action with the
-        maximum Q-value.
+        During evaluation, the agent selects the action with the highest estimated
+        Q-value without exploration. Ties are resolved by selecting the first action
+        with the maximum Q-value.
 
         The exploration probability is adjusted dynamically according to a predefined
-        schedule, with full exploration during the initial steps and logarithmic decay after
-        a specified number of iterations.
+        schedule, with full exploration during the initial steps and logarithmic decay
+        after a specified number of iterations.
 
         Args:
             state (int): The current environment state index.
-            explore (bool, optional): Whether to enable exploration during action selection.
-                Defaults to ``True``.
+            explore (bool, optional): Whether to enable exploration during action
+                selection. Defaults to ``True``.
 
         Returns:
             ActionT: The action selected by the agent.
@@ -565,16 +577,16 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
             Q(s, a) \leftarrow Q(s, a) + \alpha
             [r + \gamma \max_{a'} Q(s', a') - Q(s, a)]
 
-        where :math:`\alpha` is the learning rate, :math:`\gamma` is the discount factor,
-        and :math:`r` is the observed immediate reward.
+        where :math:`\alpha` is the learning rate, :math:`\gamma` is the discount
+        factor, and :math:`r` is the observed immediate reward.
 
-        For terminal transitions, the future reward term is omitted, so the update target
-        is simply the observed reward.
+        For terminal transitions, the future reward term is omitted, so the update
+        target is simply the observed reward.
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         s = transition.state
         a = self.actions.index(transition.action)
@@ -592,15 +604,16 @@ class TabularQLearning[ActionT](RLAlgorithm[int, ActionT]):
 class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
     r"""A model-free RL agent using linear function approximation.
 
-    The agent approximates the optimal action-value function using a linear combination of
-    state features and action-specific weights, rather than maintaining an explicit Q-table:
+    The agent approximates the optimal action-value function using a linear combination
+    of state features and action-specific weights, rather than maintaining an explicit
+    Q-table:
 
     .. math::
 
         Q(s, a; \mathbf{w}) = \mathbf{w}_a^\top \phi(s)
 
-    where :math:`\phi(s)` is the feature vector of state :math:`s`, and :math:`\mathbf{w}_a`
-    is the weight vector associated with action :math:`a`.
+    where :math:`\phi(s)` is the feature vector of state :math:`s`, and
+    :math:`\mathbf{w}_a` is the weight vector associated with action :math:`a`.
 
     The weights are updated using the Q-learning temporal-difference error:
 
@@ -613,9 +626,9 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
     For terminal states, the future action-value term is zero.
 
-    The agent uses an epsilon-greedy strategy for action selection, balancing exploration
-    and exploitation during training. Both the exploration probability :math:`\epsilon` and
-    learning rate :math:`\alpha` follow predefined decay schedules.
+    The agent uses an epsilon-greedy strategy for action selection, balancing
+    exploration and exploitation during training. Both the exploration probability
+    :math:`\epsilon` and learning rate :math:`\alpha` follow predefined decay schedules.
 
     Args:
         feature_dim (int): Dimensionality of the state feature vectors.
@@ -623,7 +636,8 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
             feature vectors of shape ``(feature_dim,)``.
         actions (list[ActionT]): A list of possible actions.
         discount (float): Discount factor :math:`\gamma` for future rewards.
-        epsilon (float, optional): Probability of selecting a random action. Defaults to 0.2.
+        epsilon (float, optional): Probability of selecting a random action. Defaults to
+            0.2.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -636,7 +650,9 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         epsilon: float = 0.2,
         seed: int | None = None,
     ) -> None:
-        """Initialize the ``FunctionApproxQLearning`` agent with the specified parameters."""
+        """Initialize the ``FunctionApproxQLearning`` agent with the specified
+        parameters.
+        """
         self.feature_dim = feature_dim
         self.feature_extractor = feature_extractor
         self.actions = list(dict.fromkeys(actions))
@@ -646,7 +662,8 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
         # `self.weight` has shape (feature_dim, num_actions).
         # Column self.weight[:, a] holds the weights for action a.
-        # The mountain car actions are 0, 1, 2, so each action is also its own column index.
+        # The mountain car actions are 0, 1, 2, so each action is also its own column
+        # index.
         self.weight = self.rng.standard_normal((feature_dim, len(actions)))
         self.num_iters = 0
 
@@ -671,8 +688,8 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
             Q(s, a; \mathbf{w}) = \phi(s)^\top \mathbf{w}_a
 
-        where :math:`\phi(s)` is the state feature vector and :math:`\mathbf{w}_a` is the
-        weight vector for action :math:`a`.
+        where :math:`\phi(s)` is the state feature vector and :math:`\mathbf{w}_a` is
+        the weight vector for action :math:`a`.
 
         Args:
             state (StateT): The current environment state.
@@ -695,8 +712,8 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
             Q(s, a; \mathbf{w}) = \phi(s)^\top \mathbf{w}_a
 
-        where :math:`\phi(s)` is the state feature vector and :math:`\mathbf{w}_a` is the
-        weight vector for action :math:`a`.
+        where :math:`\phi(s)` is the state feature vector and :math:`\mathbf{w}_a` is
+        the weight vector for action :math:`a`.
 
         Args:
             state (StateT): The current environment state.
@@ -712,20 +729,21 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
     def get_action(self, state: StateT, explore: bool = True) -> ActionT | None:
         r"""Select an action for the given state using an epsilon-greedy policy.
 
-        During training, the agent balances exploration and exploitation. With probability
-        :math:`\epsilon`, a random action is selected; otherwise, the action with the
-        highest estimated Q-value is chosen.
+        During training, the agent balances exploration and exploitation. With
+        probability :math:`\epsilon`, a random action is selected; otherwise, the action
+        with the highest estimated Q-value is chosen.
 
-        During evaluation, the agent always selects the action with the highest estimated
-        Q-value without exploration.
+        During evaluation, the agent always selects the action with the highest
+        estimated Q-value without exploration.
 
         The exploration probability follows a predefined schedule, with full exploration
-        during the initial steps, followed by a constant probability and logarithmic decay.
+        during the initial steps, followed by a constant probability and logarithmic
+        decay.
 
         Args:
             state (StateT): The current environment state.
-            explore (bool, optional): Whether to enable exploration during action selection.
-                Defaults to ``True``.
+            explore (bool, optional): Whether to enable exploration during action
+                selection. Defaults to ``True``.
 
         Returns:
             ActionT | None: The action selected by the agent.
@@ -763,16 +781,16 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
             \mathbf{w}_a \leftarrow \mathbf{w}_a + \alpha
             [r + \gamma \max_{a'} Q(s', a') - Q(s, a)] \phi(s)
 
-        where :math:`\alpha` is the learning rate, :math:`\gamma` is the discount factor,
-        and :math:`\phi(s)` is the state feature vector.
+        where :math:`\alpha` is the learning rate, :math:`\gamma` is the discount
+        factor, and :math:`\phi(s)` is the state feature vector.
 
-        For terminal transitions, the future reward term is omitted, and the update target
-        is simply the observed reward.
+        For terminal transitions, the future reward term is omitted, and the update
+        target is simply the observed reward.
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         T = transition
         a = self.actions.index(T.action)
@@ -791,26 +809,28 @@ class FunctionApproxQLearning[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
     r"""A constrained Q-learning agent for the MountainCar environment.
 
-    Extends linear function approximation Q-learning by restricting the available actions
-    according to the car's predicted next velocity. The Q-function is approximated by a
-    linear combination of features:
+    Extends linear function approximation Q-learning by restricting the available
+    actions according to the car's predicted next velocity. The Q-function is
+    approximated by a linear combination of features:
 
     .. math::
 
         \hat{Q}(s, a; \mathbf{w}) = \mathbf{w}^{\top}\phi(s, a)
 
-    where :math:`\phi(s, a)` is the state-action feature vector and :math:`\mathbf{w}` is the
-    learnable weight vector.
+    where :math:`\phi(s, a)` is the state-action feature vector and :math:`\mathbf{w}`
+    is the learnable weight vector.
 
-    Given the current state :math:`s_t = (p_t, v_t)` and action :math:`a_t \in \{0, 1, 2\}`,
-    the next velocity is predicted using the MountainCar dynamics:
+    Given the current state :math:`s_t = (p_t, v_t)` and action
+    :math:`a_t \in \{0, 1, 2\}`, the next velocity is predicted using the MountainCar
+    dynamics:
 
     .. math::
 
         \hat{v}_{t+1}(s_t, a_t)
         = v_t + (a_t - 1)F - G\cos(3p_t)
 
-    where :math:`F` and :math:`G` are the engine force and gravity coefficients, respectively.
+    where :math:`F` and :math:`G` are the engine force and gravity coefficients,
+    respectively.
 
     The set of valid actions is defined as:
 
@@ -823,12 +843,12 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
             |\hat{v}_{t+1}(s,a)| < v_{\max}
           \right\}
 
-    If no maximum speed is specified, all actions are considered valid. If the valid action
-    set is empty, the agent returns ``None``.
+    If no maximum speed is specified, all actions are considered valid. If the valid
+    action set is empty, the agent returns ``None``.
 
-    The agent uses an epsilon-greedy strategy for action selection, balancing exploration
-    and exploitation during training. Both the exploration probability :math:`\epsilon` and
-    learning rate :math:`\alpha` follow predefined decay schedules.
+    The agent uses an epsilon-greedy strategy for action selection, balancing
+    exploration and exploitation during training. Both the exploration probability
+    :math:`\epsilon` and learning rate :math:`\alpha` follow predefined decay schedules.
 
     Args:
         feature_dim (int): Dimensionality of the state feature vectors.
@@ -836,13 +856,14 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
             to feature vectors of shape ``(feature_dim,)``.
         actions (list[int]): A list of possible actions.
         discount (float): Discount factor :math:`\gamma` for future rewards.
-        epsilon (float, optional): Probability of selecting a random action. Defaults to 0.2.
-        force (float, optional): Engine force in the MountainCar velocity update. Defaults
-            to 0.001.
-        gravity (float, optional): Gravity coefficient in the MountainCar velocity update.
-            Defaults to 0.0025.
-        max_speed (float, optional): Maximum allowed absolute next velocity. If ``None``,
-            all actions are allowed. Defaults to ``None``.
+        epsilon (float, optional): Probability of selecting a random action. Defaults to
+            0.2.
+        force (float, optional): Engine force in the MountainCar velocity update.
+            Defaults to 0.001.
+        gravity (float, optional): Gravity coefficient in the MountainCar velocity
+            update. Defaults to 0.0025.
+        max_speed (float, optional): Maximum allowed absolute next velocity. If
+            ``None``, all actions are allowed. Defaults to ``None``.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -858,7 +879,9 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
         max_speed: float | None = None,
         seed: int | None = None,
     ):
-        """Initialize the ``ConstrainedQLearning`` agent with the specified parameters."""
+        """Initialize the ``ConstrainedQLearning`` agent with the specified
+        parameters.
+        """
         super().__init__(
             feature_dim,
             feature_extractor,
@@ -872,11 +895,12 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
         self.max_speed = max_speed
 
     def get_valid_actions(self, state: Array1D) -> list[int]:
-        """Get the list of valid actions for the given state based on predicted next velocity.
+        """Get the list of valid actions for the given state based on predicted next
+        velocity.
 
         Args:
-            state (np.ndarray): Current state containing position and velocity, with shape
-                ``(2,)``.
+            state (np.ndarray): Current state containing position and velocity, with
+                shape ``(2,)``.
 
         Returns:
             list[int]: A list of valid actions that satisfy the velocity constraint.
@@ -909,22 +933,23 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
         where :math:`p_t` and :math:`v_t` are the current position and velocity, and
         :math:`F` and :math:`G` are the force and gravity coefficients.
 
-        An action is valid if :math:`|v_{t+1}| < v_{\max}`. Otherwise, it is excluded from
-        consideration. If no valid action exists, the agent returns ``None``. When no speed
-        limit is specified, all actions are considered valid.
+        An action is valid if :math:`|v_{t+1}| < v_{\max}`. Otherwise, it is excluded
+        from consideration. If no valid action exists, the agent returns ``None``. When
+        no speed limit is specified, all actions are considered valid.
 
         During training, the agent selects a random valid action with probability
-        :math:`\epsilon`; otherwise, it selects the valid action with the highest estimated
-        Q-value. During evaluation, exploration is disabled.
+        :math:`\epsilon`; otherwise, it selects the valid action with the highest
+        estimated Q-value. During evaluation, exploration is disabled.
 
         Args:
-            state (np.ndarray): Current state containing position and velocity, with shape
-                ``(2,)``.
-            explore (bool, optional): Whether to enable exploration during action selection.
-                Defaults to ``True``.
+            state (np.ndarray): Current state containing position and velocity, with
+                shape ``(2,)``.
+            explore (bool, optional): Whether to enable exploration during action
+                selection. Defaults to ``True``.
 
         Returns:
-            int | None: The selected valid action, or ``None`` if no valid action is available.
+            int | None: The selected valid action, or ``None`` if no valid action is
+                available.
         """
         if explore:
             self.num_iters += 1
@@ -954,8 +979,8 @@ class ConstrainedQLearning(FunctionApproxQLearning[np.ndarray, int]):
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         T = transition
         a = self.actions.index(T.action)
@@ -1004,14 +1029,15 @@ class LinearValueFunction[StateT]:
         \mathbf{w} \leftarrow \mathbf{w} +
         \alpha \left(r + \gamma\hat{V}(s') - \hat{V}(s)\right)\phi(s)
 
-    where :math:`\alpha` is the learning rate, and :math:`\gamma` is the discount factor.
+    where :math:`\alpha` is the learning rate, and :math:`\gamma` is the discount
+    factor.
 
     Args:
         feature_dim (int): The dimensionality of the feature representation.
-        feature_extractor (Callable[[StateT], np.ndarray]): A function that takes a state
-            and returns its feature representation.
-        step_size (float, optional): The learning rate for updating the weights. Defaults
-            to 0.01.
+        feature_extractor (Callable[[StateT], np.ndarray]): A function that takes a
+            state and returns its feature representation.
+        step_size (float, optional): The learning rate for updating the weights.
+            Defaults to 0.01.
     """
 
     def __init__(
@@ -1028,7 +1054,8 @@ class LinearValueFunction[StateT]:
         self.weight = np.zeros(feature_dim)
 
     def get_v(self, state: StateT) -> float:
-        r"""Returns the estimated value of the given state using the linear approximation.
+        r"""Returns the estimated value of the given state using the linear
+        approximation.
 
         The estimated state value is defined as:
 
@@ -1059,11 +1086,13 @@ class LinearValueFunction[StateT]:
             \mathbf{w} \leftarrow \mathbf{w} +
             \alpha \left(r + \gamma\hat{V}(s') - \hat{V}(s)\right)\phi(s)
 
-        where :math:`\alpha` is the learning rate, and :math:`\gamma` is the discount factor.
+        where :math:`\alpha` is the learning rate, and :math:`\gamma` is the discount
+        factor.
 
         Args:
-            transition (MDPTransition): A tuple containing the current step's transition information:
-                state, action, reward, next_state, and termination/truncation flags.
+            transition (MDPTransition): A tuple containing the current step's transition
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         T = transition
         V_hat = 0.0 if T.terminated else self.get_v(T.next_state)
@@ -1123,8 +1152,8 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
 
     where :math:`\phi(s)` is the feature vector of state :math:`s`.
 
-    The gradient of the log-policy with respect to the weight vector for action :math:`b`
-    is:
+    The gradient of the log-policy with respect to the weight vector for action
+    :math:`b` is:
 
     .. math::
 
@@ -1169,23 +1198,23 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
        :math:`(s_t, a_t, r_t)`.
     2. Compute the full discounted episode return :math:`U`.
     3. Calculate the advantage estimate :math:`U-b` using the current scalar baseline.
-    4. Accumulate the log-policy gradients over all visited state-action pairs and update
-       the policy parameters at the end of the episode.
+    4. Accumulate the log-policy gradients over all visited state-action pairs and
+       update the policy parameters at the end of the episode.
     5. Update the running-average baseline using the episode return.
 
     .. note::
 
         Unlike the reward-to-go formulation of REINFORCE in CS234, this implementation
-        uses the full discounted episode return for every policy gradient update. It also
-        maintains a scalar baseline as a running average of episode returns, initialized
-        to the first rollout's utility and updated after each policy update. In contrast,
-        REINFORCE can also use a state-dependent baseline, such as an estimated state
-        value function.
+        uses the full discounted episode return for every policy gradient update. It
+        also maintains a scalar baseline as a running average of episode returns,
+        initialized to the first rollout's utility and updated after each policy update.
+        In contrast, REINFORCE can also use a state-dependent baseline, such as an
+        estimated state value function.
 
     Args:
         feature_dim (int): Number of features representing each state.
-        feature_extractor (Callable[[StateT], np.ndarray]): Function that converts a state
-            into a NumPy feature vector of shape ``(feature_dim,)``.
+        feature_extractor (Callable[[StateT], np.ndarray]): Function that converts a
+            state into a NumPy feature vector of shape ``(feature_dim,)``.
         actions (list[ActionT]): List of available actions.
         discount (float, optional): Discount factor :math:`\gamma` for future rewards.
             Defaults to 0.9.
@@ -1193,7 +1222,8 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
             to 1e-5.
         baseline_step_size (float, optional): Learning rate for updating the baseline.
             Defaults to 0.1.
-        time_limit (int, optional): Maximum number of steps per episode. Defaults to 1000.
+        time_limit (int, optional): Maximum number of steps per episode. Defaults to
+            1000.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -1260,8 +1290,8 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
     def get_action(self, state: StateT, explore: bool = True) -> ActionT:
         r"""Sample an action from the current policy given a state.
 
-        The action is sampled according to :math:`\pi_\theta(a \mid s)`. The :attr:`explore`
-        parameter is ignored because the policy is stochastic.
+        The action is sampled according to :math:`\pi_\theta(a \mid s)`. The
+        :attr:`explore` parameter is ignored because the policy is stochastic.
 
         Args:
             state (StateT): The current environment state.
@@ -1284,7 +1314,8 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
             explore (bool, optional): Unused. Defaults to ``False``.
 
         Returns:
-            ActionT: The action with the highest probability under :math:`\pi_\theta(a \mid s)`.
+            ActionT: The action with the highest probability under
+                :math:`\pi_\theta(a \mid s)`.
         """
         probs = self.get_action_probs(state)
         return self.actions[np.argmax(probs)]
@@ -1292,8 +1323,8 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
     def log_prob_grad(self, state: StateT, action: ActionT) -> Array2D:
         r"""Compute the gradient of :math:`\log\pi_\theta(a \mid s)`.
 
-        When using linear softmax policy, the gradient of :math:`\log\pi_\theta(a \mid s)`
-        can be computed as follows:
+        When using linear softmax policy, the gradient of
+        :math:`\log\pi_\theta(a \mid s)` can be computed as follows:
 
         .. math::
 
@@ -1395,17 +1426,17 @@ class PolicyGradient[StateT, ActionT](RLAlgorithm[StateT, ActionT]):
         r"""Perform one step of the REINFORCE algorithm.
 
         This function is called by the simulator after each step of the episode. It
-        appends the current step's transition to :attr:`self.rollout`, and if the episode
-        ends, it calls :meth:`update_policy()` to update the policy parameters :math:`\theta`
-        and clears the rollout for the next episode.
+        appends the current step's transition to :attr:`self.rollout`, and if the
+        episode ends, it calls :meth:`update_policy()` to update the policy parameters
+        :math:`\theta` and clears the rollout for the next episode.
 
         Unlike Q-learning, REINFORCE waits until the rollout is complete before updating
         the policy because it needs the full sequence of rewards to compute returns.
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
         """
         # Unlike Q-learning, REINFORCE can't update after every step.
         # The weight U(\tau) - b needs the rewards of the whole rollout.
@@ -1460,23 +1491,24 @@ class ActorCritic[StateT, ActionT](PolicyGradient[StateT, ActionT]):
         \alpha_\phi \delta_t \nabla_\phi V_\phi(s_t)
 
     The actor is updated before the critic, keeping the value estimates fixed during
-    actor gradient accumulation. Critic updates are applied sequentially over the collected
-    transitions.
+    actor gradient accumulation. Critic updates are applied sequentially over the
+    collected transitions.
 
     Args:
         feature_dim (int): Number of features representing each state.
-        feature_extractor (Callable[[StateT], np.ndarray]): Function that converts a state
-            into a NumPy feature vector of shape ``(feature_dim,)``.
+        feature_extractor (Callable[[StateT], np.ndarray]): Function that converts a
+            state into a NumPy feature vector of shape ``(feature_dim,)``.
         actions (list[ActionT]): List of available actions.
         discount (float, optional): Discount factor :math:`\gamma` for future rewards.
             Defaults to 0.9.
-        actor_step_size (float, optional): Learning rate for updating policy weights. Defaults
-            to 1e-5.
-        critic_step_size (float, optional): Learning rate for the value function. Defaults
-            to 0.01.
+        actor_step_size (float, optional): Learning rate for updating policy weights.
+            Defaults to 1e-5.
+        critic_step_size (float, optional): Learning rate for the value function.
+            Defaults to 0.01.
         baseline_step_size (float, optional): Learning rate for updating the baseline.
             Defaults to 0.1.
-        time_limit (int, optional): Maximum number of steps per episode. Defaults to 1000.
+        time_limit (int, optional): Maximum number of steps per episode. Defaults to
+            1000.
         seed (int, optional): Random seed for reproducibility. Defaults to ``None``.
     """
 
@@ -1563,20 +1595,21 @@ class ActorCritic[StateT, ActionT](PolicyGradient[StateT, ActionT]):
         r"""Perform one step of the REINFORCE algorithm.
 
         This function is called by the simulator after each step of the episode. It
-        appends the current step's transition to :attr:`self.rollout`, and if the episode
-        ends, it calls :meth:`update_policy()` to update the policy parameters :math:`\theta`,
-        the baseline value function, and clears the rollout for the next episode.
+        appends the current step's transition to :attr:`self.rollout`, and if the
+        episode ends, it calls :meth:`update_policy()` to update the policy parameters
+        :math:`\theta`, the baseline value function, and clears the rollout for the next
+        episode.
 
         Args:
             transition (MDPTransition): A tuple containing the current step's transition
-                information: state, action, reward, next_state, and termination/truncation
-                flags.
+                information: state, action, reward, next_state, and
+                termination/truncation flags.
 
         .. note::
 
-            This implementation updates the actor and critic only after a complete episode.
-            However, since TD(0) uses one-step bootstrapping, both can also be updated after
-            each environment step.
+            This implementation updates the actor and critic only after a complete
+            episode. However, since TD(0) uses one-step bootstrapping, both can also be
+            updated after each environment step.
         """
         self.rollout.append(transition)
 

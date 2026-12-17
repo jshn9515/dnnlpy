@@ -36,7 +36,7 @@ indent-width = 4
 target-version = "py312"
 
 [lint]
-extend-select = ["NPY"]
+extend-select = ["NPY", "W505"]
 ignore = ["PLR0402", "SIM102"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
@@ -83,3 +83,7 @@ combine-as-imports = true
 [lint.pydocstyle]
 # Use Google-style docstrings.
 convention = "google"
+
+[lint.pycodestyle]
+# Set maximum allowed line length to 88 characters.
+max-doc-length = 88

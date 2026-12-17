@@ -86,8 +86,8 @@ def plot_rewards(
 ) -> None:
     """Plots the rewards of training and evaluation episodes, with moving averages.
 
-    If ``eval_greedy_rewards`` is not None, also plots those evaluation episodes (orange)
-    on top of the green ones.
+    If ``eval_greedy_rewards`` is not None, also plots those evaluation episodes
+    (orange) on top of the green ones.
     """
     window = 30
     train_mov_avg = moving_average(train_rewards, window)
@@ -183,8 +183,9 @@ def plot_training_curves(
     show: bool = True,
 ) -> None:
     """
-    Plots several training runs together: for each (label, rewards) in curves, the reward of every
-    episode (if scatter is True) and its moving average over 30 episodes.
+    Plots several training runs together: for each (label, rewards) in curves, the
+    reward of every episode (if scatter is True) and its moving average over 30
+    episodes.
     """
     window = 30
 
