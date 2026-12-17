@@ -61,7 +61,7 @@ def test_train_cli_uses_distinct_trial_seeds(
             '1',
             '--seed',
             '11',
-            '--path',
+            '--output',
             str(tmp_path),
         ],
     )
@@ -98,7 +98,7 @@ def test_train_cli_all_agents_share_seed_per_trial(
             '1',
             '--seed',
             '11',
-            '--path',
+            '--output',
             str(tmp_path),
         ],
     )
@@ -234,7 +234,7 @@ def test_train_cli_saves_results(
             agent,
             '--num-trials',
             '1',
-            '--path',
+            '--output',
             str(tmp_path),
             *options,
         ],
@@ -384,7 +384,7 @@ def test_eval_cli_loads_trained_results(
             agent,
             '--num-trials',
             '1',
-            '--path',
+            '--output',
             str(tmp_path),
             *options,
         ],
@@ -403,7 +403,7 @@ def test_eval_cli_loads_trained_results(
             agent,
             '--trial',
             '0',
-            '--path',
+            '--output',
             str(tmp_path),
             *options,
         ],
@@ -456,7 +456,7 @@ def test_eval_cli_naive_agent(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
             'dnnlpy-cs221-a4-eval',
             '--agent',
             'naive',
-            '--path',
+            '--output',
             str(tmp_path),
         ],
     )
@@ -507,7 +507,7 @@ def test_train_cli_all_agents(
             '--format',
             plot_format,
             '--no-show-plot',
-            '--path',
+            '--output',
             str(tmp_path),
         ],
     )
@@ -534,3 +534,40 @@ def test_train_cli_all_agents(
     assert all(np.array_equal(rewards, np.zeros(2)) for _, rewards in curves)
     assert path == tmp_path / f'training_curves_0.{plot_format}'
     assert show is False
+
+
+@pytest.mark.parametrize('flag', ['-o', '--output'])
+def test_train_cli_output_flag(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str
+):
+    seen: list[Path] = []
+    monkeypatch.setattr(
+        train, 'train_value_iteration', lambda args: seen.append(args.output)
+    )
+    output = tmp_path / 'nested' / 'results'
+    monkeypatch.setattr(
+        sys,
+        'argv',
+        ['dnnlpy-cs221-a4-train', '--agent', 'value-iteration', flag, str(output)],
+    )
+    train.main()
+
+    assert seen == [output]
+    assert output.is_dir()
+
+
+@pytest.mark.parametrize(
+    ('module', 'agent'), [(train, 'value-iteration'), (eval, 'naive')]
+)
+def test_cli_rejects_old_path_flag(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, module: Any, agent: str
+):
+    monkeypatch.setattr(
+        sys,
+        'argv',
+        ['dnnlpy-cs221-a4', '--agent', agent, '--path', str(tmp_path)],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        module.main()
+
+    assert excinfo.value.code == 2

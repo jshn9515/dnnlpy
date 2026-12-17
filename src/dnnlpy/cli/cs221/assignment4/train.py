@@ -806,7 +806,8 @@ def main() -> None:
         help='Whether to display the plot of rewards per episode after training.',
     )
     parser.add_argument(
-        '--path',
+        '-o',
+        '--output',
         type=Path,
         default=dnnlpy.get_experiment_path() / 'cs221' / 'assignment4',
         help='Specify the directory to save the results. '
@@ -827,7 +828,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    args.path.mkdir(parents=True, exist_ok=True)
+    args.output.mkdir(parents=True, exist_ok=True)
     match args.agent:
         case 'value-iteration':
             train_value_iteration(args)
