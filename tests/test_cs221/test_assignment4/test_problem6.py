@@ -293,8 +293,9 @@ def make_bootstrapped(
     time_limit: int,
     weight: tuple[float, ...] = (-2.0, 1.0, 0.5, -1.5),
 ) -> a4.ActorCritic:
-    """Returns a ``BootstrappedPolicyGradient`` with theta and a fixed V(s). phi(s) on the
-    same tiny features, so that a bug in V does not affect the tests.
+    """Returns a ``BootstrappedPolicyGradient`` with theta and a fixed V(s).
+
+    phi(s) on the same tiny features, so that a bug in V does not affect the tests.
     """
     rl = a4.ActorCritic(
         feature_dim=4,
@@ -318,8 +319,9 @@ def check_bootstrapped(
     expected: np.ndarray,
     terminated: bool,
 ) -> None:
-    """Check that ``BootstrappedPolicyGradient.update_policy()`` updates theta correctly for
-    a 3-step rollout, either ending at a terminal state or at the time limit."""
+    """Check that ``BootstrappedPolicyGradient.update_policy()`` updates theta correctly
+    for a 3-step rollout, either ending at a terminal state or at the time limit.
+    """
     # A 3-step rollout: at the flag before the time limit (1000),
     # or at the time limit (3) without reaching the flag.
     time_limit = 1000 if terminated else 3

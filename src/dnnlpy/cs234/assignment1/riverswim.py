@@ -28,7 +28,8 @@ class RiverSwimModel(NamedTuple):
 
 
 class RiverSwimResult(NamedTuple):
-    """A named tuple representing the result of running an algorithm on the RiverSwim MDP.
+    """A named tuple representing the result of running an algorithm on the RiverSwim
+    MDP.
 
     Attributes:
         policy (np.ndarray): The optimal policy found.
@@ -42,22 +43,25 @@ class RiverSwimResult(NamedTuple):
 class RiverSwimEnv(gym.Env):
     """Create a RiverSwim MDP environment for CS234 Assignment 1.
 
-    RiverSwim is a simple MDP with 6 states and 2 actions. The agent starts in state 0 and can
-    either swim left (action 0) or swim right (action 1). The goal is to reach the rightmost
-    state (state 5) to receive a high reward, while swimming against the current makes it more
-    challenging.
+    RiverSwim is a simple MDP with 6 states and 2 actions. The agent starts in state 0
+    and can either swim left (action 0) or swim right (action 1). The goal is to reach
+    the rightmost state (state 5) to receive a high reward, while swimming against the
+    current makes it more challenging.
 
-    The environment is parameterized by the strength of the river current, which can be 'weak',
-    'medium', or 'strong'. The current affects the transition probabilities when swimming
-    right. The reward function is designed to encourage the agent to reach the rightmost state,
-    while also providing a small reward for staying in the leftmost state.
+    The environment is parameterized by the strength of the river current, which can be
+    'weak', 'medium', or 'strong'. The current affects the transition probabilities when
+    swimming right. The reward function is designed to encourage the agent to reach the
+    rightmost state, while also providing a small reward for staying in the leftmost
+    state.
 
     For more details, refer to the Gymnasium documentation:
     `Mountain Car <https://gymnasium.farama.org/environments/classic_control/mountain_car/>`_.
 
     Args:
-        current (RiverCurrent): The strength of the river current ('weak', 'medium', or 'strong').
-        seed (int, optional): The seed for the random number generator. Defaults to 1234.
+        current (RiverCurrent): The strength of the river current ('weak', 'medium', or
+            'strong').
+        seed (int, optional): The seed for the random number generator. Defaults to
+            1234.
     """
 
     def __init__(self, current: RiverCurrent, seed: int = 1234):
@@ -131,7 +135,8 @@ class RiverSwimEnv(gym.Env):
             options (dict, optional): Additional options for resetting the environment.
 
         Returns:
-            tuple[int, dict]: A tuple containing the initial state and an empty info dictionary.
+            tuple[int, dict]: A tuple containing the initial state and an empty info
+                dictionary.
         """
         super().reset(seed=seed)
         self.curr_state = self.init_state
@@ -142,18 +147,18 @@ class RiverSwimEnv(gym.Env):
         """Execute a given action and transition to the next state.
 
         Args:
-            action (int): The action to take in the current state. 0 for swimming left, 1 for
-                swimming right.
+            action (int): The action to take in the current state. 0 for swimming left,
+                1 for swimming right.
 
         Returns:
-            tuple[int, float, bool, bool, dict]: A tuple containing the next state, the reward
-            received, a boolean indicating if the episode is done, a boolean indicating if the
-            episode was truncated, and an empty info dictionary.
+            tuple[int, float, bool, bool, dict]: A tuple containing the next state, the
+                reward received, a boolean indicating if the episode is done, a boolean
+                indicating if the episode was truncated, and an empty info dictionary.
 
         .. note::
 
-            The RiverSwim environment is an infinite-horizon MDP, so the ``done`` and ``truncated``
-            flags are always ``False``.
+            The RiverSwim environment is an infinite-horizon MDP, so the ``done`` and
+            ``truncated`` flags are always ``False``.
         """
         if not self.action_space.contains(action):
             raise ValueError(f'Invalid action: {action}.')
@@ -174,9 +179,10 @@ class RiverSwimAgent:
 
     Args:
         env (RiverSwimEnv): The RiverSwim environment to interact with.
-        gamma (float, optional): The discount factor for future rewards. Defaults to 0.9.
-        tol (float, optional): The tolerance for convergence in policy evaluation and value
-            iteration. Defaults to 1e-3.
+        gamma (float, optional): The discount factor for future rewards. Defaults to
+            0.9.
+        tol (float, optional): The tolerance for convergence in policy evaluation and
+            value iteration. Defaults to 1e-3.
     """
 
     def __init__(self, env: RiverSwimEnv, gamma: float = 0.9, tol: float = 1e-3):

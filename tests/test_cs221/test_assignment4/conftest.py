@@ -14,7 +14,10 @@ def tiny_features() -> Callable[[np.ndarray], np.ndarray]:
 
 @pytest.fixture
 def initial_theta() -> np.ndarray:
-    """A small theta for testing. With 4 features and 3 actions, theta has shape ``(4, 3)``."""
+    """A small theta for testing.
+
+    With 4 features and 3 actions, theta has shape ``(4, 3)``.
+    """
     return np.array(
         [
             [0.1, -0.2, 0.3],
