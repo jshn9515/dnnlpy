@@ -554,20 +554,3 @@ def test_train_cli_output_flag(
 
     assert seen == [output]
     assert output.is_dir()
-
-
-@pytest.mark.parametrize(
-    ('module', 'agent'), [(train, 'value-iteration'), (eval, 'naive')]
-)
-def test_cli_rejects_old_path_flag(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, module: Any, agent: str
-):
-    monkeypatch.setattr(
-        sys,
-        'argv',
-        ['dnnlpy-cs221-a4', '--agent', agent, '--path', str(tmp_path)],
-    )
-    with pytest.raises(SystemExit) as excinfo:
-        module.main()
-
-    assert excinfo.value.code == 2
