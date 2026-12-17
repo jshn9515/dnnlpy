@@ -6,6 +6,7 @@ from .config import (
     get_experiment_path as get_experiment_path,
     set_seed as set_seed,
 )
+from .memory import MemoryMonitor as MemoryMonitor
 from .parallel import (
     get_context as get_context,
     get_num_workers as get_num_workers,
