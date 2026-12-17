@@ -18,4 +18,4 @@ from .utils import (
     count_params as count_params,
 )
 
-__version__ = '2026.11.01.dev0'
+__version__ = '2026.12.01.dev0'

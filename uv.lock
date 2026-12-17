@@ -509,7 +509,7 @@ wheels = [
 
 [[package]]
 name = "dnnlpy"
-version = "2026.11.1.dev0"
+version = "2026.12.1.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
