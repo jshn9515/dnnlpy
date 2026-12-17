@@ -47,7 +47,7 @@ def get_file_path(args: Namespace, trial: int, *, plot: bool = False) -> Path:
     else:
         ext = 'npy'
 
-    return args.path / f'{stem}.{ext}'
+    return args.output / f'{stem}.{ext}'
 
 
 def get_feature_extractor(

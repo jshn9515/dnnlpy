@@ -464,7 +464,8 @@ def main() -> None:
         help='Random seed for reproducibility.',
     )
     parser.add_argument(
-        '--path',
+        '-o',
+        '--output',
         type=Path,
         default=dnnlpy.get_experiment_path() / 'cs221' / 'assignment4',
         help='Specify the directory to save the results. '
