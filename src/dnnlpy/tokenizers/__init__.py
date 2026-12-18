@@ -1,9 +1,8 @@
 from .base import Tokenizer as Tokenizer, Trainer as Trainer
 from .bpe import (
+    BPEModel as BPEModel,
     BPETokenizer as BPETokenizer,
-    BPETokenizerBase as BPETokenizerBase,
     BPETrainer as BPETrainer,
-    BPETrainerBase as BPETrainerBase,
     FastBPETokenizer as FastBPETokenizer,
     FastBPETrainer as FastBPETrainer,
 )
