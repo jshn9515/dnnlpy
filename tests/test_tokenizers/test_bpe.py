@@ -14,9 +14,7 @@ from pytest import MonkeyPatch
 from dnnlpy import parallel
 from dnnlpy.tokenizers import (
     BPETokenizer,
-    BPETokenizerBase,
     BPETrainer,
-    BPETrainerBase,
     FastBPETokenizer,
     FastBPETrainer,
 )
@@ -40,19 +38,19 @@ SPECIAL = ['<|endoftext|>']
 
 
 @pytest.fixture(params=[BPETrainer, FastBPETrainer], ids=['bpe', 'fast-bpe'])
-def trainer_cls(request: pytest.FixtureRequest) -> Callable[..., BPETrainerBase]:
+def trainer_cls(request: pytest.FixtureRequest) -> Callable[..., BPETrainer]:
     if request.param is FastBPETrainer:
         return partial(FastBPETrainer, num_workers=1)
     return BPETrainer
 
 
 @pytest.fixture(params=[BPETokenizer, FastBPETokenizer], ids=['bpe', 'fast-bpe'])
-def tokenizer_cls(request: pytest.FixtureRequest) -> type[BPETokenizerBase]:
+def tokenizer_cls(request: pytest.FixtureRequest) -> type[BPETokenizer]:
     return request.param
 
 
 @pytest.fixture
-def tokenizer(tokenizer_cls: type[BPETokenizerBase]) -> BPETokenizerBase:
+def tokenizer(tokenizer_cls: type[BPETokenizer]) -> BPETokenizer:
     if tokenizer_cls is FastBPETokenizer:
         return FastBPETokenizer.train_from_iterator(
             [CORPUS], 257 + 6, SPECIAL, ignore_case=True, num_workers=1
@@ -66,7 +64,7 @@ def _as_strings(merges: Merges) -> list[str]:
     return [f'{a.decode()} {b.decode()}' for a, b in merges]
 
 
-def test_pretokenize_counts(trainer_cls: Callable[..., BPETrainerBase]) -> None:
+def test_pretokenize_counts(trainer_cls: Callable[..., BPETrainer]) -> None:
     words = trainer_cls(300, SPECIAL).pretokenize([CORPUS])
     expected = {
         (b'l', b'o', b'w'): 1,
@@ -80,7 +78,7 @@ def test_pretokenize_counts(trainer_cls: Callable[..., BPETrainerBase]) -> None:
     assert words == expected
 
 
-def test_full_merge_sequence(trainer_cls: Callable[..., BPETrainerBase]) -> None:
+def test_full_merge_sequence(trainer_cls: Callable[..., BPETrainer]) -> None:
     _, merges = trainer_cls(1000, SPECIAL).train_from_iterator(WORDS)
     expected = [
         's t', 'e st', 'o w', 'l ow', 'w est', 'n e', 'ne west', 'w i',
@@ -89,7 +87,7 @@ def test_full_merge_sequence(trainer_cls: Callable[..., BPETrainerBase]) -> None
     assert _as_strings(merges) == expected
 
 
-def test_six_merges_vocab(trainer_cls: Callable[..., BPETrainerBase]) -> None:
+def test_six_merges_vocab(trainer_cls: Callable[..., BPETrainer]) -> None:
     trainer = trainer_cls(257 + 6, SPECIAL)
     vocab, merges = trainer.train_from_iterator(WORDS)
     expected = [b'st', b'est', b'ow', b'low', b'west', b'ne']
@@ -101,33 +99,33 @@ def test_six_merges_vocab(trainer_cls: Callable[..., BPETrainerBase]) -> None:
 
 
 def test_special_tokens_excluded_from_merges(
-    trainer_cls: Callable[..., BPETrainerBase],
+    trainer_cls: Callable[..., BPETrainer],
 ) -> None:
     words = trainer_cls(300, SPECIAL).pretokenize(['ab<|endoftext|>ab'])
     assert words == {(b'a', b'b'): 2}
 
 
-def test_vocab_size_too_small(trainer_cls: Callable[..., BPETrainerBase]) -> None:
+def test_vocab_size_too_small(trainer_cls: Callable[..., BPETrainer]) -> None:
     with pytest.raises(ValueError):
         trainer_cls(256, SPECIAL)
 
 
 @pytest.mark.parametrize('method', ['pretokenize', 'train_from_iterator'])
 def test_trainer_rejects_single_string(
-    trainer_cls: Callable[..., BPETrainerBase], method: str
+    trainer_cls: Callable[..., BPETrainer], method: str
 ) -> None:
     trainer = trainer_cls(300)
     with pytest.raises(TypeError, match='Expected an iterator of texts'):
         getattr(trainer, method)('ab')
 
 
-def test_tokenizer_encode_example(tokenizer: BPETokenizerBase) -> None:
+def test_tokenizer_encode_example(tokenizer: BPETokenizer) -> None:
     actual = [tokenizer.vocab[i] for i in tokenizer.encode('newest')]
     expected = [b'ne', b'west']
     assert actual == expected
 
 
-def test_tokenizer_encode_batch(tokenizer: BPETokenizerBase) -> None:
+def test_tokenizer_encode_batch(tokenizer: BPETokenizer) -> None:
     single = [tokenizer.encode(text) for text in CORPUS]
     batched = tokenizer.encode_batch(iter(CORPUS))
     assert single == batched
@@ -288,7 +286,7 @@ def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
     assert tokenizer.encode_batch(texts) == reference.encode_batch(texts)
 
     assert tokenizer.cache_size == cache_size
-    assert tokenizer._encode_cached.cache_info().currsize <= cache_size
+    assert tokenizer._encode_word_cached.cache_info().currsize <= cache_size
 
 
 def test_fast_tokenizer_rejects_negative_cache_size() -> None:
@@ -302,15 +300,15 @@ def test_fast_tokenizer_rejects_negative_cache_size() -> None:
 def test_fast_tokenizer_clear_cache() -> None:
     tokenizer = FastBPETokenizer({0: b'a'}, [])
     assert tokenizer.encode('a') == [0]
-    assert tokenizer._encode_cached.cache_info().currsize == 1
+    assert tokenizer._encode_word_cached.cache_info().currsize == 1
 
     tokenizer.clear_cache()
 
-    assert tokenizer._encode_cached.cache_info().currsize == 0
+    assert tokenizer._encode_word_cached.cache_info().currsize == 0
     assert tokenizer.encode('a') == [0]
 
 
-def test_tokenizer_roundtrip(tokenizer: BPETokenizerBase) -> None:
+def test_tokenizer_roundtrip(tokenizer: BPETokenizer) -> None:
     text = 'low  lower\n\tnewest<|endoftext|>héllo 你好 <|endoftext|>'
     ids = tokenizer.encode(text)
     assert tokenizer.decode(iter(ids)) == text
@@ -318,7 +316,7 @@ def test_tokenizer_roundtrip(tokenizer: BPETokenizerBase) -> None:
 
 
 def test_tokenizer_overlapping_special_tokens(
-    tokenizer_cls: type[BPETokenizerBase],
+    tokenizer_cls: type[BPETokenizer],
 ) -> None:
     vocab = {i: bytes([i]) for i in range(256)}
     tok = tokenizer_cls(vocab, [], ['<a>', '<a><a>'])
@@ -328,7 +326,7 @@ def test_tokenizer_overlapping_special_tokens(
 
 @pytest.mark.parametrize('loader_cls', [BPETokenizer, FastBPETokenizer])
 def test_tokenizer_save_load(
-    tokenizer: BPETokenizerBase, loader_cls: type[BPETokenizerBase], tmp_path: Path
+    tokenizer: BPETokenizer, loader_cls: type[BPETokenizer], tmp_path: Path
 ) -> None:
     path = tmp_path / 'bpe.json'
     tokenizer.save(path)
@@ -343,7 +341,7 @@ def test_tokenizer_save_load(
 
 
 def test_tokenizer_save_uses_gpt2_unicode(
-    tokenizer_cls: type[BPETokenizerBase], tmp_path: Path
+    tokenizer_cls: type[BPETokenizer], tmp_path: Path
 ) -> None:
     # The vocabulary has every single byte, including ones that are invalid UTF-8.
     vocab = {i: bytes([i]) for i in range(256)}
