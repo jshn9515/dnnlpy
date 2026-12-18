@@ -185,6 +185,7 @@ def main():
         'Defaults to 10000 for TinyStories and 32000 for OpenWebText.',
     )
     parser.add_argument(
+        '-t',
         '--special-tokens',
         type=str,
         nargs='*',
@@ -192,6 +193,7 @@ def main():
         help='Special tokens to add to the vocabulary.',
     )
     parser.add_argument(
+        '-i',
         '--ignore-case',
         action='store_true',
         default=False,
@@ -205,6 +207,7 @@ def main():
         help='Number of lines passed to the trainer in each batch.',
     )
     parser.add_argument(
+        '-f',
         '--fast',
         action='store_true',
         default=False,
