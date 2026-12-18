@@ -89,5 +89,5 @@ source = ["dnnlpy"]
 branch = true
 
 [build-system]
-requires = ["uv-build>=0.13.0,<0.14.0"]
+requires = ["uv-build>=0.14.0,<0.15.0"]
 build-backend = "uv_build"
