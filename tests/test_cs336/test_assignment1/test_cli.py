@@ -6,6 +6,7 @@ from typing import Any
 import datasets as ds
 import pytest
 
+import dnnlpy
 import dnnlpy.tokenizers as dltk
 from dnnlpy.cli.cs336.assignment1 import train_bpe
 
@@ -79,13 +80,13 @@ def test_load_text_dataset(
 
 def test_batch_dataset():
     dataset = ds.Dataset.from_dict({'text': [str(i) for i in range(5)]})
-
     batches = list(train_bpe.batch_dataset(dataset, batch_size=2))
 
     assert batches == [['0', '1'], ['2', '3'], ['4']]
 
 
 @pytest.mark.parametrize('fast', [False, True])
+@pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
 def test_train_and_save(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -121,11 +122,9 @@ def test_train_and_save(
     assert tokenizer.decode(tokenizer.encode(text)) == text
 
 
-def test_fast_matches_regular(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    fake_dataset: list[tuple[str, str]],
-):
+@pytest.mark.usefixtures('fake_dataset')
+@pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
+def test_fast_matches_regular(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     run(monkeypatch, '-d', 'tinystories', '-v', '275', '-o', str(tmp_path / 'slow'))
     run(
         monkeypatch,
@@ -175,10 +174,10 @@ def test_default_vocab_size(
     assert (tmp_path / f'{dataset}-validation-bpe-{vocab_size}.json').is_file()
 
 
+@pytest.mark.usefixtures('fake_dataset')
 def test_options_are_forwarded(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    fake_dataset: list[tuple[str, str]],
 ):
     calls: list[dict[str, Any]] = []
 
@@ -214,11 +213,11 @@ def test_options_are_forwarded(
     ]
 
 
+@pytest.mark.usefixtures('fake_dataset')
 def test_logs_summary(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
-    fake_dataset: list[tuple[str, str]],
 ):
     caplog.set_level(logging.INFO, logger=train_bpe.__name__)
     run(monkeypatch, '-d', 'tinystories', '-v', '270', '-o', str(tmp_path))
@@ -257,8 +256,6 @@ def test_invalid_arguments(
 
 
 def test_version(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
-    import dnnlpy
-
     with pytest.raises(SystemExit) as excinfo:
         run(monkeypatch, '--version')
 

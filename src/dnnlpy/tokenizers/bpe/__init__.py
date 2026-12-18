@@ -1,7 +1,10 @@
 import sys
 
-from .base import BPETokenizerBase as BPETokenizerBase, BPETrainerBase as BPETrainerBase
-from .bpe import BPETokenizer as BPETokenizer, BPETrainer as BPETrainer
+from .bpe import (
+    BPEModel as BPEModel,
+    BPETokenizer as BPETokenizer,
+    BPETrainer as BPETrainer,
+)
 from .fast_bpe import (
     FastBPETokenizer as FastBPETokenizer,
     FastBPETrainer as FastBPETrainer,

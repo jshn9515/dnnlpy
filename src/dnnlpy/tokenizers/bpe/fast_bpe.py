@@ -16,7 +16,7 @@ from typing import Self, overload, override
 import regex as re
 
 from ...parallel import get_num_workers, has_gil
-from .base import BPETokenizerBase, BPETrainerBase
+from .bpe import BPETokenizer, BPETrainer
 from .utils import word_to_tokens
 
 type Pair = tuple[bytes, bytes]
@@ -81,7 +81,7 @@ def _buffered_map[T, R](
         pending.append(executor.submit(func, value))
 
 
-class FastBPETokenizer(BPETokenizerBase):
+class FastBPETokenizer(BPETokenizer):
     """A byte-level BPE tokenizer with cached pre-token encoding.
 
     The BPE encoding algorithm is inherited from
@@ -137,11 +137,23 @@ class FastBPETokenizer(BPETokenizerBase):
             raise ValueError('`cache_size` must be non-negative.')
 
         self.cache_size = cache_size
-        self._encode_cached = lru_cache(cache_size)(super()._encode_word)
+        self._encode_word_cached = lru_cache(cache_size)(super()._encode_word)
+
+    @override
+    def _encode_word(self, word: str) -> tuple[int, ...]:
+        """Encode a pre-token using the LRU cache.
+
+        Args:
+            word (str): The pre-token to encode.
+
+        Returns:
+           tuple[int, ...]: The token IDs for the pre-token.
+        """
+        return self._encode_word_cached(word)
 
     def clear_cache(self) -> None:
         """Clear the LRU cache of pre-token encodings."""
-        self._encode_cached.cache_clear()
+        self._encode_word_cached.cache_clear()
 
     @override
     @classmethod
@@ -205,20 +217,8 @@ class FastBPETokenizer(BPETokenizerBase):
             cache_size=cache_size,
         )
 
-    @override
-    def _encode_word(self, word: str) -> tuple[int, ...]:
-        """Encode a pre-token using the LRU cache.
 
-        Args:
-            word (str): The pre-token to encode.
-
-        Returns:
-           tuple[int, ...]: The token IDs for the pre-token.
-        """
-        return self._encode_cached(word)
-
-
-class FastBPETrainer(BPETrainerBase):
+class FastBPETrainer(BPETrainer):
     """Train a byte-level BPE vocabulary and merge list.
 
     The vocabulary is initialized with the special tokens followed by the 256

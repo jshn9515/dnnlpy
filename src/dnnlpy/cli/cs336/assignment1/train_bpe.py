@@ -98,7 +98,7 @@ def batch_dataset(dataset: ds.Dataset, batch_size: int) -> Iterator[list[str]]:
         yield batch['text']
 
 
-def train(args: argparse.Namespace) -> dltk.BPETokenizerBase:
+def train(args: argparse.Namespace) -> dltk.BPETokenizer:
     """Train the BPE tokenizer selected by ``args`` and return it."""
     logger.info(f'Loading the {args.split} split of {args.dataset}.')
     dataset = load_text_dataset(args.dataset, args.split)
@@ -129,6 +129,7 @@ def train(args: argparse.Namespace) -> dltk.BPETokenizerBase:
                 ignore_case=args.ignore_case,
             )
         t2 = time.perf_counter()
+
     logger.info(f'Training complete. Time: {t2 - t1:.4f} seconds.')
     logger.info(
         f'Memory (RSS): {memory.baseline} before training, '
@@ -138,7 +139,7 @@ def train(args: argparse.Namespace) -> dltk.BPETokenizerBase:
     return tokenizer
 
 
-def report(tokenizer: dltk.BPETokenizerBase) -> None:
+def report(tokenizer: dltk.BPETokenizer) -> None:
     """Log a short summary of the trained tokenizer."""
     longest = max(tokenizer.vocab.values(), key=len)
     logger.info(
