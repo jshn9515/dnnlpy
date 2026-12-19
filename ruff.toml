@@ -37,7 +37,7 @@ target-version = "py312"
 
 [lint]
 extend-select = ["NPY", "W505"]
-ignore = ["PLR0402", "SIM102"]
+ignore = ["PLR0402"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
