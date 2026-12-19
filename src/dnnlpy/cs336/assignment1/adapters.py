@@ -30,7 +30,7 @@ def get_tokenizer(
 
     Returns:
         dltk.BPETokenizer: A BPE tokenizer that uses the provided vocab, merges, and
-            special tokens.
+        special tokens.
     """
     return dltk.BPETokenizer(vocab, merges, special_tokens=special_tokens or ())
 
@@ -61,9 +61,9 @@ def run_train_bpe(
 
     Returns:
         dltk.FastBPETokenizer: The trained BPE tokenizer. Its ``vocab`` attribute maps
-            int (token ID) to bytes (token bytes). Its ``merges`` attribute is a list of
-            tuples of bytes (<token1>, <token2>), representing that <token1> was merged
-            with <token2>, ordered by order of creation.
+        int (token ID) to bytes (token bytes). Its ``merges`` attribute is a list of
+        tuples of bytes (<token1>, <token2>), representing that <token1> was merged with
+        <token2>, ordered by order of creation.
 
     Raises:
         ValueError: If ``vocab_size`` cannot fit all special tokens and the 256
