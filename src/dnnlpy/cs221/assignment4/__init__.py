@@ -1,11 +1,3 @@
-import importlib.util
-
-if importlib.util.find_spec('gymnasium') is None:
-    raise ModuleNotFoundError(
-        'Missing optional dependency `gymnasium` required by dnnlpy.cs221.assignment4. '
-        'Install it with `pip install gymnasium`.'
-    )
-
 from .algorithms import (
     ActorCritic as ActorCritic,
     ConstrainedQLearning as ConstrainedQLearning,
