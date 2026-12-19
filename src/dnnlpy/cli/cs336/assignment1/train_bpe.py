@@ -111,7 +111,7 @@ def train(args: argparse.Namespace) -> dltk.BPETokenizer:
         f'special_tokens={args.special_tokens}.'
     )
 
-    with dnnlpy.MemoryMonitor() as memory:
+    with dnnlpy.MemoryMonitor(1 / args.sampling_rate) as memory:
         t1 = time.perf_counter()
         if args.fast:
             tokenizer = dltk.FastBPETokenizer.train_from_iterator(
@@ -199,6 +199,14 @@ def main():
         action='store_true',
         default=False,
         help='Whether to match the GPT-2 pre-tokenization pattern case-insensitively.',
+    )
+    parser.add_argument(
+        '-r',
+        '--sampling-rate',
+        type=float,
+        default=1000,
+        help='Sampling rate for the memory monitor. The monitor will sample the process '
+        'memory usage every `1/N` milliseconds.',
     )
     parser.add_argument(
         '-b',
