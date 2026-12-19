@@ -75,8 +75,8 @@ DEFAULT_VOCAB_SIZES = {
 }
 
 
-def load_text_dataset(name: str, split: str) -> ds.Dataset:
-    """Load one split of a raw text dataset from the Hugging Face Hub.
+def load_dataset(name: str, split: str) -> ds.Dataset:
+    """Load one split of a raw dataset from the Hugging Face Hub.
 
     Each row holds one line of the file. Line breaks are kept so that newline characters
     are counted during pre-tokenization.
@@ -101,7 +101,7 @@ def batch_dataset(dataset: ds.Dataset, batch_size: int) -> Iterator[list[str]]:
 def train(args: argparse.Namespace) -> dltk.BPETokenizer:
     """Train the BPE tokenizer selected by ``args`` and return it."""
     logger.info(f'Loading the {args.split} split of {args.dataset}.')
-    dataset = load_text_dataset(args.dataset, args.split)
+    dataset = load_dataset(args.dataset, args.split)
     logger.info(f'Loaded {len(dataset):,} lines.')
 
     batches = batch_dataset(dataset, args.batch_size)

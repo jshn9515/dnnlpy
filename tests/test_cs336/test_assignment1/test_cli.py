@@ -25,11 +25,11 @@ def fake_dataset(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     """
     calls: list[tuple[str, str]] = []
 
-    def load_text_dataset(name: str, split: str) -> ds.Dataset:
+    def load_dataset(name: str, split: str) -> ds.Dataset:
         calls.append((name, split))
         return ds.Dataset.from_dict({'text': LINES})
 
-    monkeypatch.setattr(train_bpe, 'load_text_dataset', load_text_dataset)
+    monkeypatch.setattr(train_bpe, 'load_dataset', load_dataset)
     return calls
 
 
@@ -57,7 +57,7 @@ def run(monkeypatch: pytest.MonkeyPatch, *argv: str) -> None:
         ('openwebtext', 'validation', 'stanford-cs336/owt-sample', 'owt_valid.txt.gz'),
     ],
 )
-def test_load_text_dataset(
+def test_load_dataset(
     monkeypatch: pytest.MonkeyPatch, name: str, split: str, repo: str, file: str
 ):
     calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
@@ -69,7 +69,7 @@ def test_load_text_dataset(
 
     monkeypatch.setattr(ds, 'load_dataset', fake_load_dataset)
 
-    assert train_bpe.load_text_dataset(name, split) is dataset
+    assert train_bpe.load_dataset(name, split) is dataset
     assert calls == [
         (
             (repo,),
