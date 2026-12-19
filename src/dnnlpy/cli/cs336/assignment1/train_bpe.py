@@ -204,7 +204,7 @@ def main():
         '-r',
         '--sampling-rate',
         type=float,
-        default=1000,
+        default=100,
         help='Sampling rate for the memory monitor. The monitor will sample the process '
         'memory usage every `1/N` milliseconds.',
     )
