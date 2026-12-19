@@ -4,6 +4,8 @@ import threading
 from types import TracebackType
 from typing import Self
 
+__lazy_modules__ = ['psutil']
+
 import psutil
 
 __all__ = ['MemoryMonitor']

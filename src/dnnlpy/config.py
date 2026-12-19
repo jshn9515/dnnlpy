@@ -2,7 +2,11 @@ import os
 from functools import cache
 from pathlib import Path
 
-__lazy_modules__ = ['torch', 'torch.accelerator']
+__lazy_modules__ = [
+    'platformdirs',
+    'torch',
+    'torch.accelerator',
+]
 
 import platformdirs as pdi
 import torch
