@@ -362,3 +362,38 @@ def test_tokenizer_save_uses_gpt2_unicode(
     assert loaded.vocab == tokenizer.vocab
     assert loaded.merges == tokenizer.merges
     assert loaded.encode(' l你<|end of text|>') == [256, 258, 259]
+
+
+def test_tokenizer_repr_and_str() -> None:
+    vocab = {0: b'a', 1: b'b', 2: b'ab'}
+    merges = [(b'a', b'b')]
+
+    tokenizer = BPETokenizer(vocab, merges, SPECIAL)
+    assert repr(tokenizer) == (
+        'BPETokenizer(vocab_size=4, num_merges=1, '
+        "special_tokens=['<|endoftext|>'], ignore_case=False)"
+    )
+    assert str(tokenizer) == 'BPETokenizer(vocab_size=4)'
+
+    fast = FastBPETokenizer(vocab, merges, ignore_case=True, cache_size=8)
+    assert repr(fast) == (
+        'FastBPETokenizer(vocab_size=3, num_merges=1, '
+        'special_tokens=[], ignore_case=True, cache_size=8)'
+    )
+    assert str(fast) == 'FastBPETokenizer(vocab_size=3)'
+
+
+def test_trainer_repr_and_str() -> None:
+    trainer = BPETrainer(300, SPECIAL)
+    assert repr(trainer) == (
+        "BPETrainer(vocab_size=300, special_tokens=['<|endoftext|>'], "
+        'ignore_case=False)'
+    )
+    assert str(trainer) == 'BPETrainer(vocab_size=300)'
+
+    fast = FastBPETrainer(300, ignore_case=True, num_workers=1)
+    assert repr(fast) == (
+        'FastBPETrainer(vocab_size=300, special_tokens=[], ignore_case=True, '
+        'num_workers=1)'
+    )
+    assert str(fast) == 'FastBPETrainer(vocab_size=300)'

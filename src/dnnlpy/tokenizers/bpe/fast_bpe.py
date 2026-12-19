@@ -140,6 +140,19 @@ class FastBPETokenizer(BPETokenizer):
         self._encode_word_cached = lru_cache(cache_size)(super()._encode_word)
 
     @override
+    def __repr__(self) -> str:
+        """Return a description with all settings."""
+        return (
+            f'{type(self).__name__}('
+            f'vocab_size={len(self.vocab)}, '
+            f'num_merges={len(self.merges)}, '
+            f'special_tokens={self.special_tokens}, '
+            f'ignore_case={self.ignore_case}, '
+            f'cache_size={self.cache_size}'
+            ')'
+        )
+
+    @override
     def _encode_word(self, word: str) -> tuple[int, ...]:
         """Encode a pre-token using the LRU cache.
 
@@ -275,6 +288,18 @@ class FastBPETrainer(BPETrainer):
             _warn_if_gil_enabled()
 
         self._local = threading.local()
+
+    @override
+    def __repr__(self) -> str:
+        """Return a description with all settings."""
+        return (
+            f'{type(self).__name__}('
+            f'vocab_size={self.vocab_size}, '
+            f'special_tokens={self.special_tokens}, '
+            f'ignore_case={self.ignore_case}, '
+            f'num_workers={self.num_workers}'
+            ')'
+        )
 
     @overload
     def _get_pattern(self, source: None) -> None: ...

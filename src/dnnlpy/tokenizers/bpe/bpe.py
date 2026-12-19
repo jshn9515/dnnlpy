@@ -124,6 +124,23 @@ class BPETokenizer(Tokenizer):
         else:
             self._gpt2_re = GPT2_PATTERN
 
+    @override
+    def __repr__(self) -> str:
+        """Return a description with all settings."""
+        return (
+            f'{type(self).__name__}('
+            f'vocab_size={len(self.vocab)}, '
+            f'num_merges={len(self.merges)}, '
+            f'special_tokens={self.special_tokens}, '
+            f'ignore_case={self.ignore_case}'
+            ')'
+        )
+
+    @override
+    def __str__(self) -> str:
+        """Return a short description with the vocabulary size."""
+        return f'{type(self).__name__}(vocab_size={len(self.vocab)})'
+
     def _split_special_tokens(self, text: str) -> Iterable[str]:
         """Split text, keeping each special token as its own piece.
 
@@ -455,6 +472,22 @@ class BPETrainer(Trainer):
             self._gpt2_re = GPT2_PATTERN_IGNORE_CASE
         else:
             self._gpt2_re = GPT2_PATTERN
+
+    @override
+    def __repr__(self) -> str:
+        """Return a description with all settings."""
+        return (
+            f'{type(self).__name__}('
+            f'vocab_size={self.vocab_size}, '
+            f'special_tokens={self.special_tokens}, '
+            f'ignore_case={self.ignore_case}'
+            ')'
+        )
+
+    @override
+    def __str__(self) -> str:
+        """Return a short description with the vocabulary size."""
+        return f'{type(self).__name__}(vocab_size={self.vocab_size})'
 
     def _init_vocab(self) -> Vocab:
         """Assign initial IDs to special tokens followed by the byte alphabet."""
