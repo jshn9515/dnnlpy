@@ -9,6 +9,10 @@ from .fast_bpe import (
     FastBPETokenizer as FastBPETokenizer,
     FastBPETrainer as FastBPETrainer,
 )
+from .utils import (
+    bytes_to_unicode as bytes_to_unicode,
+    unicode_to_bytes as unicode_to_bytes,
+)
 
 # TODO: Remove this part when Python 3.14 is the minimum supported version.
 if sys.version_info < (3, 14):
