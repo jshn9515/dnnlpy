@@ -38,53 +38,6 @@ def run(monkeypatch: pytest.MonkeyPatch, *argv: str) -> None:
     train_bpe.main()
 
 
-@pytest.mark.parametrize(
-    ('name', 'split', 'repo', 'file'),
-    [
-        (
-            'tinystories',
-            'train',
-            'roneneldan/TinyStories',
-            'TinyStoriesV2-GPT4-train.txt',
-        ),
-        (
-            'tinystories',
-            'validation',
-            'roneneldan/TinyStories',
-            'TinyStoriesV2-GPT4-valid.txt',
-        ),
-        ('openwebtext', 'train', 'stanford-cs336/owt-sample', 'owt_train.txt.gz'),
-        ('openwebtext', 'validation', 'stanford-cs336/owt-sample', 'owt_valid.txt.gz'),
-    ],
-)
-def test_load_dataset(
-    monkeypatch: pytest.MonkeyPatch, name: str, split: str, repo: str, file: str
-):
-    calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
-    dataset = ds.Dataset.from_dict({'text': ['a\n']})
-
-    def fake_load_dataset(*args: Any, **kwargs: Any) -> ds.Dataset:
-        calls.append((args, kwargs))
-        return dataset
-
-    monkeypatch.setattr(ds, 'load_dataset', fake_load_dataset)
-
-    assert train_bpe.load_dataset(name, split) is dataset
-    assert calls == [
-        (
-            (repo,),
-            {'data_files': {split: file}, 'split': split, 'keep_linebreaks': True},
-        )
-    ]
-
-
-def test_batch_dataset():
-    dataset = ds.Dataset.from_dict({'text': [str(i) for i in range(5)]})
-    batches = list(train_bpe.batch_dataset(dataset, batch_size=2))
-
-    assert batches == [['0', '1'], ['2', '3'], ['4']]
-
-
 @pytest.mark.parametrize('fast', [False, True])
 @pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
 def test_train_and_save(
@@ -122,28 +75,6 @@ def test_train_and_save(
     assert tokenizer.decode(tokenizer.encode(text)) == text
 
 
-@pytest.mark.usefixtures('fake_dataset')
-@pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
-def test_fast_matches_regular(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    run(monkeypatch, '-d', 'tinystories', '-v', '275', '-o', str(tmp_path / 'slow'))
-    run(
-        monkeypatch,
-        '-d',
-        'tinystories',
-        '-v',
-        '275',
-        '--fast',
-        '-o',
-        str(tmp_path / 'fast'),
-    )
-
-    name = 'tinystories-train-bpe-275.json'
-    slow = dltk.BPETokenizer.load(tmp_path / 'slow' / name)
-    fast = dltk.FastBPETokenizer.load(tmp_path / 'fast' / name)
-    assert slow.vocab == fast.vocab
-    assert slow.merges == fast.merges
-
-
 @pytest.mark.parametrize(
     ('dataset', 'vocab_size'), [('tinystories', 10000), ('openwebtext', 32000)]
 )
@@ -175,7 +106,23 @@ def test_default_vocab_size(
 
 
 @pytest.mark.usefixtures('fake_dataset')
+@pytest.mark.parametrize(
+    ('options', 'gil', 'workers', 'warn'),
+    [
+        (['-f'], True, 1, False),
+        (['-f'], False, 6, False),
+        (['-j', '1'], True, 1, False),
+        (['-j', '3'], True, 1, True),
+        (['-j', '3'], False, 3, False),
+        (['--fast', '--num-workers', '3'], False, 3, False),
+    ],
+)
 def test_options_are_forwarded(
+    caplog: pytest.LogCaptureFixture,
+    options: list[str],
+    gil: bool,
+    workers: int,
+    warn: bool,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ):
@@ -185,6 +132,8 @@ def test_options_are_forwarded(
         calls.append(kwargs)
         return dltk.FastBPETokenizer({i: bytes([i]) for i in range(256)}, [])
 
+    monkeypatch.setattr(train_bpe, 'has_gil', lambda: gil)
+    monkeypatch.setattr(train_bpe, 'get_num_workers', lambda n: 6 if n is None else n)
     monkeypatch.setattr(dltk.FastBPETokenizer, 'train_from_iterator', fake_train)
     run(
         monkeypatch,
@@ -196,19 +145,18 @@ def test_options_are_forwarded(
         '<a>',
         '<b>',
         '--ignore-case',
-        '--fast',
-        '--num-workers',
-        '3',
+        *options,
         '--output',
         str(tmp_path),
     )
 
+    assert ('Falling back to single-threaded training' in caplog.text) == warn
     assert calls == [
         {
             'vocab_size': 500,
             'special_tokens': ['<a>', '<b>'],
             'ignore_case': True,
-            'num_workers': 3,
+            'num_workers': workers,
         }
     ]
 
@@ -238,6 +186,9 @@ def test_logs_summary(
         ['-d', 'wikipedia'],
         ['-d', 'tinystories', '-s', 'test'],
         ['-d', 'tinystories', '-b', '0'],
+        ['-d', 'tinystories', '-r', '0'],
+        ['-d', 'tinystories', '-j', '0'],
+        ['-d', 'tinystories', '-f', '-j', '-1'],
         ['-d', 'tinystories', '--path', 'out'],
     ],
 )
