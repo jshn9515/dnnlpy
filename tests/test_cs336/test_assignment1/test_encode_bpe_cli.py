@@ -149,6 +149,22 @@ def test_interrupted_run_keeps_previous_file(tmp_path: Path):
     assert np.load(path).tolist() == [0, 0]
 
 
+def test_concurrent_runs_use_separate_temporary_files(tmp_path: Path):
+    path = tmp_path / 'ids.npy'
+    tokenizer = dltk.BPETokenizer({0: b'a'}, [])
+
+    def batches() -> Iterator[list[str]]:
+        yield ['aa']
+        # Another run saves to the same path while this run is still writing.
+        assert encode_bpe.encode_to_file(tokenizer, [['a']], path) == (1, 1)
+        assert np.load(path).tolist() == [0]
+        yield ['a']
+
+    assert encode_bpe.encode_to_file(tokenizer, batches(), path) == (3, 3)
+    assert list(tmp_path.iterdir()) == [path]
+    assert np.load(path).tolist() == [0, 0, 0]
+
+
 @pytest.mark.parametrize(
     ('options', 'gil', 'name', 'num_workers', 'warn'),
     [

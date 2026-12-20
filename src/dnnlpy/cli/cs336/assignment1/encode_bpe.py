@@ -11,6 +11,7 @@ See the usage string for more details.
 
 import argparse
 import sys
+import tempfile
 import time
 from collections.abc import Iterable
 from itertools import chain
@@ -73,44 +74,49 @@ def encode_to_file(
     chunk_size: int = 256,
 ) -> tuple[int, int]:
     """Stream batches to a NumPy file and return byte and token counts."""
-    file = path.with_name(f'{path.name}.partial')
     dtype = get_dtype(tokenizer.vocab)
     num_bytes = 0
     num_tokens = 0
 
-    try:
-        with open(file, 'wb') as fp:
-            # The length is unknown until the end. NumPy pads the header so that it can
-            # be rewritten in place with a larger length.
-            write_array_header(fp, dtype, 0)
-            start = fp.tell()
+    # Each run writes to its own temporary file next to the output, so concurrent runs
+    # never share a partial file and the final replace stays on one file system. The
+    # file is kept when closed and removed on exit if it was not moved to `path`.
+    with tempfile.NamedTemporaryFile(
+        'wb',
+        dir=path.parent,
+        prefix=f'{path.name}.',
+        suffix='.partial',
+        delete_on_close=False,
+    ) as fp:
+        # The length is unknown until the end. NumPy pads the header so that it can
+        # be rewritten in place with a larger length.
+        write_array_header(fp, dtype, 0)
+        start = fp.tell()
 
-            for batch in batches:
-                if isinstance(tokenizer, dltk.FastBPETokenizer):
-                    encodings = tokenizer.encode_batch(
-                        batch, num_workers=num_workers, chunk_size=chunk_size
-                    )
-                else:
-                    encodings = tokenizer.encode_batch(batch)
-
-                token_ids = np.fromiter(chain.from_iterable(encodings), dtype=dtype)
-                token_ids.tofile(fp)
-
-                # Fast path for ASCII text
-                num_bytes += sum(
-                    len(text) if text.isascii() else len(text.encode('utf-8'))
-                    for text in batch
+        for batch in batches:
+            if isinstance(tokenizer, dltk.FastBPETokenizer):
+                encodings = tokenizer.encode_batch(
+                    batch, num_workers=num_workers, chunk_size=chunk_size
                 )
-                num_tokens += len(token_ids)
+            else:
+                encodings = tokenizer.encode_batch(batch)
 
-            write_array_header(fp, dtype, num_tokens)
-            if fp.tell() != start:
-                raise RuntimeError('The size of the NumPy header changed.')
+            token_ids = np.fromiter(chain.from_iterable(encodings), dtype=dtype)
+            token_ids.tofile(fp)
 
-        file.replace(path)
+            # Fast path for ASCII text
+            num_bytes += sum(
+                len(text) if text.isascii() else len(text.encode('utf-8'))
+                for text in batch
+            )
+            num_tokens += len(token_ids)
 
-    finally:
-        file.unlink(missing_ok=True)
+        write_array_header(fp, dtype, num_tokens)
+        if fp.tell() != start:
+            raise RuntimeError('The size of the NumPy header changed.')
+
+        fp.close()
+        Path(fp.name).replace(path)
 
     return num_bytes, num_tokens
 
