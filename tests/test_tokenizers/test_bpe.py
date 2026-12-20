@@ -135,13 +135,13 @@ def test_tokenizer_encode_batch(tokenizer: BPETokenizer) -> None:
     'num_workers', [None, 1, 2], ids=['automatic', 'single', 'multiple']
 )
 @pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
-def test_fast_trainer_worker_count(num_workers: int | None) -> None:
+def test_fast_bpe_trainer_worker_count(num_workers: int | None) -> None:
     trainer = FastBPETrainer(257, num_workers=num_workers)
     assert trainer.num_workers == parallel.get_num_workers(num_workers)
 
 
-def test_fast_tokenizer_has_no_worker_count() -> None:
-    # Encoding is single-threaded, so the tokenizer takes no worker setting.
+def test_fast_bpe_tokenizer_has_no_worker_count() -> None:
+    # The worker count is chosen per `encode_batch` call, not stored on the tokenizer.
     with pytest.raises(TypeError, match='num_workers'):
         FastBPETokenizer({0: b'a'}, [], num_workers=1)  # type: ignore[call-arg]
 
@@ -159,7 +159,7 @@ def test_fast_bpe_rejects_invalid_worker_count(num_workers: int) -> None:
 
 
 @pytest.mark.parametrize('legacy', [False, True], ids=['native', 'legacy'])
-def test_fast_tokenizer_train_with_multiple_workers(
+def test_fast_bpe_tokenizer_train_with_multiple_workers(
     monkeypatch: MonkeyPatch, legacy: bool
 ) -> None:
     monkeypatch.setattr(fast_bpe, 'has_gil', lambda: True)
@@ -180,7 +180,7 @@ def test_fast_tokenizer_train_with_multiple_workers(
 
 @pytest.mark.parametrize('ignore_case', [False, True], ids=['cased', 'ignore-case'])
 @pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
-def test_fast_trainer_threads_use_own_patterns(
+def test_fast_bpe_trainer_threads_use_own_patterns(
     monkeypatch: MonkeyPatch, ignore_case: bool
 ) -> None:
     num_workers = 4
@@ -247,11 +247,11 @@ def test_fast_trainer_threads_use_own_patterns(
         assert all(p.flags == source.flags for p in compiled)
 
 
-def test_fast_tokenizer_encode_batch_is_single_threaded(
+def test_fast_bpe_tokenizer_encode_batch_defaults_to_single_thread(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    # Encoding runs on the calling thread: it must not start a thread pool or warn
-    # about the GIL, even when the GIL is enabled.
+    # By default, encoding runs on the calling thread: it must not start a thread
+    # pool or warn about the GIL, even when the GIL is enabled.
     def no_thread_pool(*args: object, **kwargs: object) -> None:
         raise AssertionError('`encode_batch` must not start a thread pool.')
 
@@ -268,7 +268,7 @@ def test_fast_tokenizer_encode_batch_is_single_threaded(
 
 
 @pytest.mark.parametrize('cache_size', [0, 1, 65536])
-def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
+def test_fast_bpe_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
     reference = BPETokenizer.train_from_iterator(
         [CORPUS], 257 + 6, SPECIAL, ignore_case=True
     )
@@ -289,7 +289,7 @@ def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
     assert tokenizer._encode_word_cached.cache_info().currsize <= cache_size
 
 
-def test_fast_tokenizer_rejects_negative_cache_size() -> None:
+def test_fast_bpe_tokenizer_rejects_negative_cache_size() -> None:
     with pytest.raises(ValueError, match='non-negative'):
         FastBPETokenizer({0: b'a'}, [], cache_size=-1)
 
@@ -297,7 +297,7 @@ def test_fast_tokenizer_rejects_negative_cache_size() -> None:
         FastBPETokenizer.train_from_iterator(['ab'], 257, num_workers=1, cache_size=-1)
 
 
-def test_fast_tokenizer_clear_cache() -> None:
+def test_fast_bpe_tokenizer_clear_cache() -> None:
     tokenizer = FastBPETokenizer({0: b'a'}, [])
     assert tokenizer.encode('a') == [0]
     assert tokenizer._encode_word_cached.cache_info().currsize == 1
