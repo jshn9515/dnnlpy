@@ -86,23 +86,23 @@ class FastBPETokenizer(BPETokenizer):
     """A byte-level BPE tokenizer with cached pre-token encoding.
 
     This tokenizer uses the merge algorithm from
-    :class:`~dnnlpy.tokenizers.BPETokenizer` and caches the token IDs of each
-    pre-token in a least recently used (LRU) cache. A cache hit skips the merge loop.
-    By default, :meth:`encode_batch` runs on the calling thread and shares the cache
-    with :meth:`encode`.
+    :class:`~dnnlpy.tokenizers.BPETokenizer` and caches the token IDs of each pre-token
+    in a least recently used (LRU) cache. A cache hit skips the merge loop. By default,
+    :meth:`encode_batch` runs on the calling thread and shares the cache with
+    :meth:`encode`.
 
-    With multiple workers, :meth:`encode_batch` splits the texts into chunks and
-    encodes them on a thread pool. Each worker has its own compiled patterns, lookup
-    tables and LRU cache, and idle workers are reused across calls. Call
-    :meth:`clear_cache` to clear the main cache and discard idle workers.
+    With multiple workers, :meth:`encode_batch` splits the texts into chunks and encodes
+    them on a thread pool. Each worker has its own compiled patterns, lookup tables and
+    LRU cache, and idle workers are reused across calls. Call :meth:`clear_cache` to
+    clear the main cache and discard idle workers.
 
     .. note::
 
-        :meth:`train_from_iterator` defaults to one worker per available logical
-        CPU, while :meth:`encode_batch` defaults to one worker. With the Global
-        Interpreter Lock (GIL) enabled, both methods warn if more than one worker is
-        used. Pass ``num_workers=1`` to avoid the threading overhead. Encoding still
-        uses the cache with a single worker.
+        :meth:`train_from_iterator` uses all available logical CPUs by default, while
+        :meth:`encode_batch` defaults to a single worker. With the Global Interpreter
+        Lock (GIL) enabled, both methods warn if more than one worker is used. Pass
+        ``num_workers=1`` to avoid threading overhead. Encoding still benefits from
+        caching when using a single worker.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -226,8 +226,8 @@ class FastBPETokenizer(BPETokenizer):
             num_workers (int | None, optional): Number of worker threads to use. Set to
                 ``None`` to select the worker count from the available logical CPUs.
                 Defaults to 1, which encodes on the calling thread.
-            chunk_size (int, optional): Maximum number of texts per worker task.
-                Only affects encoding with multiple workers. Defaults to 256.
+            chunk_size (int, optional): Maximum number of texts per worker task. Only
+                affects encoding with multiple workers. Defaults to 256.
 
         Returns:
             list[list[int]]: The token IDs for each text.
@@ -296,8 +296,8 @@ class FastBPETokenizer(BPETokenizer):
             num_workers (int | None, optional): Number of worker threads to use for
                 training. Defaults to ``None`` to select the worker count from the
                 available logical CPUs.
-            cache_size (int, optional): Maximum number of pre-tokens in each LRU
-                cache. Set to zero to disable caching. Defaults to 65536.
+            cache_size (int, optional): Maximum number of pre-tokens in each LRU cache.
+                Set to zero to disable caching. Defaults to 65536.
 
         Returns:
             Self: The trained tokenizer.
