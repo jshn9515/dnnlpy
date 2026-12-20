@@ -18,7 +18,6 @@ import regex as re
 from ..base import Tokenizer, Trainer
 from .utils import (
     GPT2_PATTERN,
-    GPT2_PATTERN_IGNORE_CASE,
     bytes_to_unicode as b2u,
     unicode_to_bytes as u2b,
     word_to_tokens,
@@ -120,9 +119,9 @@ class BPETokenizer(Tokenizer):
             self._special_re = None
 
         if ignore_case:
-            self._gpt2_re = GPT2_PATTERN_IGNORE_CASE
+            self._gpt2_re = re.compile(GPT2_PATTERN, re.IGNORECASE)
         else:
-            self._gpt2_re = GPT2_PATTERN
+            self._gpt2_re = re.compile(GPT2_PATTERN)
 
     @override
     def __repr__(self) -> str:
@@ -469,9 +468,9 @@ class BPETrainer(Trainer):
             self._special_re = None
 
         if ignore_case:
-            self._gpt2_re = GPT2_PATTERN_IGNORE_CASE
+            self._gpt2_re = re.compile(GPT2_PATTERN, re.IGNORECASE)
         else:
-            self._gpt2_re = GPT2_PATTERN
+            self._gpt2_re = re.compile(GPT2_PATTERN)
 
     @override
     def __repr__(self) -> str:
