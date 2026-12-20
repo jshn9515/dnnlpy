@@ -9,93 +9,24 @@ See the usage string for more details.
 """
 
 import argparse
-import logging
-import os
 import time
-from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
-
-import datasets as ds
-import huggingface_hub as hf
-from rich.logging import RichHandler
 
 import dnnlpy
 import dnnlpy.tokenizers as dltk
+from dnnlpy.parallel import get_num_workers, has_gil
+
+from ._bpe_utils import (
+    DATASETS,
+    DEFAULT_VOCAB_SIZES,
+    batch_dataset,
+    configure_logging,
+    load_dataset,
+)
 
 __all__ = ['main']
 
-# Only this module logs at `DNNL_LOG_LEVEL`. Other libraries (e.g. `httpx` requests made
-# by `huggingface_hub`) stay at the root level, which shows warnings and errors only.
-logger = logging.getLogger(__name__)
-logger.setLevel(os.getenv('DNNL_LOG_LEVEL', 'INFO').upper())
-
-# Silence Hugging Face info messages and progress bars.
-ds.logging.set_verbosity_error()
-ds.disable_progress_bars()
-hf.logging.set_verbosity_error()
-
-logging.basicConfig(
-    level=logging.WARNING,
-    format='%(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S',
-    handlers=[
-        RichHandler(
-            show_time=True,
-            show_level=True,
-            show_path=False,
-            rich_tracebacks=True,
-        ),
-    ],
-)
-logging.captureWarnings(True)
-
-# Hugging Face repository and raw text files for each dataset and split.
-DATASETS = {
-    'tinystories': (
-        'roneneldan/TinyStories',
-        {
-            'train': 'TinyStoriesV2-GPT4-train.txt',
-            'validation': 'TinyStoriesV2-GPT4-valid.txt',
-        },
-    ),
-    'openwebtext': (
-        'stanford-cs336/owt-sample',
-        {
-            'train': 'owt_train.txt.gz',
-            'validation': 'owt_valid.txt.gz',
-        },
-    ),
-}
-
-# Vocabulary sizes suggested by the CS336 assignment handout.
-DEFAULT_VOCAB_SIZES = {
-    'tinystories': 10000,
-    'openwebtext': 32000,
-}
-
-
-def load_dataset(name: str, split: str) -> ds.Dataset:
-    """Load one split of a raw dataset from the Hugging Face Hub.
-
-    Each row holds one line of the file. Line breaks are kept so that newline characters
-    are counted during pre-tokenization.
-    """
-    repo, files = DATASETS[name]
-    dataset = ds.load_dataset(
-        repo,
-        data_files={split: files[split]},
-        split=split,
-        keep_linebreaks=True,
-    )
-    return dataset
-
-
-def batch_dataset(dataset: ds.Dataset, batch_size: int) -> Iterator[list[str]]:
-    """Yield the ``text`` column of the dataset in batches of ``batch_size`` lines."""
-    for batch in dataset.iter(batch_size=batch_size):
-        batch = cast(dict[str, list[str]], batch)
-        yield batch['text']
+logger = configure_logging(__name__)
 
 
 def train(args: argparse.Namespace) -> dltk.BPETokenizer:
@@ -206,7 +137,7 @@ def main():
         type=float,
         default=100,
         help='Sampling rate for the memory monitor. The monitor will sample the process '
-        'memory usage every `1/N` milliseconds.',
+        'memory usage every `1/N` seconds.',
     )
     parser.add_argument(
         '-b',
@@ -219,17 +150,14 @@ def main():
         '-f',
         '--fast',
         action='store_true',
-        default=False,
-        help='Whether to use the multithreaded FastBPETokenizer. '
-        'A free-threaded Python is recommended.',
+        help='Use FastBPETokenizer for training.',
     )
     parser.add_argument(
         '-j',
         '--num-workers',
         type=int,
-        default=None,
-        help='Number of worker threads for --fast. '
-        'Defaults to the number of logical CPUs.',
+        help='Number of worker threads. Implies --fast. Defaults to the number of '
+        'available logical CPUs. With the GIL enabled, always uses one worker.',
     )
     parser.add_argument(
         '-o',
@@ -253,11 +181,26 @@ def main():
         help='Show this help message and exit.',
     )
     args = parser.parse_args()
+    args.fast = args.fast or args.num_workers is not None
 
     if args.vocab_size is None:
         args.vocab_size = DEFAULT_VOCAB_SIZES[args.dataset]
     if args.batch_size < 1:
         parser.error('--batch-size must be at least 1.')
+    if args.sampling_rate <= 0:
+        parser.error('--sampling-rate must be positive.')
+    if args.num_workers is not None and args.num_workers < 1:
+        parser.error('--num-workers must be at least 1.')
+
+    if args.fast:
+        if has_gil():
+            if args.num_workers is not None and args.num_workers > 1:
+                logger.warning(
+                    'The GIL is enabled. Falling back to single-threaded training.'
+                )
+            args.num_workers = 1
+        else:
+            args.num_workers = get_num_workers(args.num_workers)
 
     tokenizer = train(args)
     report(tokenizer)
