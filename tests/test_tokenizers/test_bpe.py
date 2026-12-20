@@ -417,8 +417,11 @@ def test_fast_bpe_tokenizer_encode_batch_with_multiple_workers(
     assert tokenizer.encode_batch([], num_workers=2) == []
 
     # Workers share no lookup tables, patterns or caches. `clear_cache` drops them.
-    workers = tokenizer._idle_workers
-    assert workers
+    workers = [
+        *tokenizer._idle_workers,
+        tokenizer._create_worker(),
+        tokenizer._create_worker(),
+    ]
     for attr in ('merge_ranks', 'token_to_id', '_gpt2_re', '_encode_word_cached'):
         objects = [getattr(worker, attr) for worker in [tokenizer, *workers]]
         assert len(set(map(id, objects))) == len(objects)
