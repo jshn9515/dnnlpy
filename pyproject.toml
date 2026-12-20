@@ -73,6 +73,7 @@ Documentation = "https://jshn9515.github.io/dnnlpy/"
 dnnlpy-cs221-a4-train = "dnnlpy.cli.cs221.assignment4.train:main"
 dnnlpy-cs221-a4-eval = "dnnlpy.cli.cs221.assignment4.eval:main"
 dnnlpy-cs336-a1-train-bpe = "dnnlpy.cli.cs336.assignment1.train_bpe:main"
+dnnlpy-cs336-a1-encode-bpe = "dnnlpy.cli.cs336.assignment1.encode_bpe:main"
 
 [tool.uv]
 torch-backend = "cpu"
