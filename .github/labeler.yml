@@ -32,6 +32,13 @@ cs221:
           - "src/dnnlpy/cli/cs221/**"
           - "tests/test_cs221/**"
 
+cs336:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/dnnlpy/cs336/**"
+          - "src/dnnlpy/cli/cs336/**"
+          - "tests/test_cs336/**"
+
 documentation:
   - changed-files:
       - any-glob-to-any-file:
