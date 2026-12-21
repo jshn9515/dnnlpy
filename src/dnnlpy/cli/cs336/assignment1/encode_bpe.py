@@ -1,12 +1,35 @@
 """
-Encodes TinyStories or OpenWebText with a tokenizer trained by `train_bpe.py` and saves
-the token IDs to a NumPy file.
+Encode TinyStories or OpenWebText with the tokenizer trained on the ``train`` split.
 
-    > dnnlpy-cs336-a1-encode-bpe.exe --dataset tinystories --split validation
+.. code-block:: bash
 
-See the usage string for more details.
+    dnnlpy-cs336-a1-encode-bpe.exe --dataset tinystories --split validation -j 4
 
-    > dnnlpy-cs336-a1-encode-bpe.exe --help
+Use the same ``--output`` directory and ``--vocab-size`` as in ``train_bpe.py``. The
+tokenizer encodes each line independently, including its line ending. Tokens cannot span
+lines, so the IDs may differ from encoding the entire file as one string. The CLI
+appends each batch of IDs in input order to a single one-dimensional NumPy array without
+adding separators.
+
+By default, encoding uses ``BPETokenizer`` with one worker. Pass ``-f`` (``--fast``) to
+use ``FastBPETokenizer``, which caches token IDs for repeated words. With the GIL
+disabled, ``-f`` uses one worker per available logical CPU. Pass ``-j N`` to set the
+worker count. Even ``-j 1`` implies ``-f``.
+
+.. warning::
+
+    For ``num_workers > 1``, use free-threaded Python with the GIL disabled.
+    With the GIL enabled, the CLI keeps the fast trainer on one worker and
+    warns if you explicitly request more.
+
+``--batch-size`` sets the number of lines per batch. With multiple workers,
+``--chunk-size`` limits the number of lines per task within each batch.
+
+For all options, run
+
+.. code-block:: bash
+
+    dnnlpy-cs336-a1-encode-bpe.exe -h
 """
 
 import argparse
@@ -159,6 +182,7 @@ def encode(args: argparse.Namespace, tokenizer: dltk.BPETokenizer, path: Path) -
 
 
 def main():
+    """Parse CLI arguments, load the tokenizer, and encode the dataset."""
     parser = argparse.ArgumentParser(
         prog='dnnlpy-cs336-a1-encode-bpe.exe',
         description='CS336 Assignment 1: Encode the specified dataset with the BPE '

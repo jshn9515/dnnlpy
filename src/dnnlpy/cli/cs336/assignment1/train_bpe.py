@@ -1,11 +1,29 @@
 """
-Trains a byte-level BPE tokenizer on TinyStories or OpenWebText and saves it to JSON.
+Train a byte-level BPE tokenizer on TinyStories or OpenWebText and save it to JSON.
 
-    > dnnlpy-cs336-a1-train-bpe.exe --dataset tinystories --vocab-size 10000
+.. code-block:: bash
 
-See the usage string for more details.
+    dnnlpy-cs336-a1-train-bpe.exe --dataset tinystories --vocab-size 10000 -f
 
-    > dnnlpy-cs336-a1-train-bpe.exe --help
+Training defaults to the ``train`` split. Use this split if you plan to run
+``encode_bpe.py``, which loads the same tokenizer for both training and validation data.
+
+By default, training uses ``BPETokenizer`` with one worker. Pass ``-f`` (``--fast``) to
+use ``FastBPETokenizer``, which updates pair counts incrementally after each merge. With
+the GIL disabled, ``-f`` uses one worker per available logical CPU for pre-tokenization.
+Pass ``-j N`` to set the worker count. Even ``-j 1`` implies ``-f``.
+
+.. warning::
+
+    For ``num_workers > 1``, use free-threaded Python with the GIL disabled.
+    With the GIL enabled, the CLI keeps the fast trainer on one worker and
+    warns if you explicitly request more.
+
+For all options, run
+
+.. code-block:: bash
+
+    dnnlpy-cs336-a1-train-bpe.exe -h
 """
 
 import argparse
@@ -84,6 +102,7 @@ def report(tokenizer: dltk.BPETokenizer) -> None:
 
 
 def main():
+    """Parse CLI arguments, train the tokenizer, and save it to JSON."""
     parser = argparse.ArgumentParser(
         prog='dnnlpy-cs336-a1-train-bpe.exe',
         description='CS336 Assignment 1: Train a byte-level BPE tokenizer on the '
