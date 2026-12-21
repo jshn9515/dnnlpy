@@ -10,13 +10,14 @@ See the usage string for more details.
 """
 
 import argparse
+import os
 import sys
 import tempfile
 import time
 from collections.abc import Iterable
 from itertools import chain
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 import numpy as np
 
@@ -53,7 +54,7 @@ def get_dtype(vocab: dict[int, bytes]) -> np.dtype[np.unsignedinteger]:
     return np.dtype(dtype)
 
 
-def write_array_header(fp: BinaryIO, dtype: np.dtype, length: int) -> None:
+def write_array_header(fp: IO[bytes], dtype: np.dtype, length: int) -> None:
     """Write the ``.npy`` header of a 1-D array at the start of the file."""
     fp.seek(0)
     np.lib.format.write_array_header_2_0(
@@ -90,7 +91,7 @@ def encode_to_file(
     ) as fp:
         # The length is unknown until the end. NumPy pads the header so that it can
         # be rewritten in place with a larger length.
-        write_array_header(fp, dtype, 0)
+        write_array_header(fp.file, dtype, 0)
         start = fp.tell()
 
         for batch in batches:
@@ -116,7 +117,7 @@ def encode_to_file(
             raise RuntimeError('The size of the NumPy header changed.')
 
         fp.close()
-        Path(fp.name).replace(path)
+        os.replace(fp.name, path)
 
     return num_bytes, num_tokens
 
