@@ -1,7 +1,5 @@
 from functools import lru_cache
 
-import regex as re
-
 __all__ = [
     'bytes_to_unicode',
     'unicode_to_bytes',
@@ -11,12 +9,13 @@ __all__ = [
 BYTE_ALPHABET = tuple(bytes([b]) for b in range(256))
 
 # The GPT-2 pre-tokenization pattern, which keeps a leading space as part of the word.
-GPT2_PATTERN = re.compile(
-    r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
-)
-GPT2_PATTERN_IGNORE_CASE = re.compile(
-    r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+""",
-    re.IGNORECASE,
+GPT2_PATTERN = (
+    r"'(?:[sdmt]|ll|ve|re)"  # English contractions
+    r'| ?\p{L}+'  # Letters
+    r'| ?\p{N}+'  # Numbers
+    r'| ?[^\s\p{L}\p{N}]+'  # Symbols and punctuation
+    r'|\s+(?!\S)'  # Whitespace not followed by a non-whitespace character
+    r'|\s+'  # Remaining whitespace
 )
 
 

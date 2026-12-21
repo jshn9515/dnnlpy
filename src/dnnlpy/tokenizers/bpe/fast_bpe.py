@@ -1,7 +1,8 @@
-"""Byte-level BPE with threaded training and cached encoding."""
+"""Byte-level BPE with threaded training and cached, threaded encoding."""
 
 from __future__ import annotations
 
+import copy
 import heapq
 import sys
 import threading
@@ -9,8 +10,8 @@ import warnings
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
-from functools import lru_cache
-from itertools import chain, pairwise
+from functools import lru_cache, partial
+from itertools import batched, chain, pairwise
 from typing import Self, overload, override
 
 import regex as re
@@ -84,20 +85,24 @@ def _buffered_map[T, R](
 class FastBPETokenizer(BPETokenizer):
     """A byte-level BPE tokenizer with cached pre-token encoding.
 
-    The BPE encoding algorithm is inherited from
-    :class:`~dnnlpy.tokenizers.BPETokenizerBase`. A bounded least-recently-used (LRU)
-    cache stores pre-token encodings, so repeated pre-tokens skip the merge loop.
-    :meth:`encode` and :meth:`encode_batch` share the cache.
+    This tokenizer uses the merge algorithm from
+    :class:`~dnnlpy.tokenizers.BPETokenizer` and caches the token IDs of each pre-token
+    in a least recently used (LRU) cache. A cache hit skips the merge loop. By default,
+    :meth:`encode_batch` runs on the calling thread and shares the cache with
+    :meth:`encode`.
 
-    Encoding runs on a single thread, as cached pre-token encoding is sufficiently fast
-    and does not benefit significantly from multithreading. The tokenizer has no worker
-    setting. Setting ``num_workers`` only affects training.
+    With multiple workers, :meth:`encode_batch` splits the texts into chunks and encodes
+    them on a thread pool. Each worker has its own compiled patterns, lookup tables and
+    LRU cache, and idle workers are reused across calls. Call :meth:`clear_cache` to
+    clear the main cache and discard idle workers.
 
     .. note::
 
-        A free-threaded Python is recommended for optimal training performance. If the
-        Global Interpreter Lock (GIL) is enabled, set ``num_workers=1`` when calling
-        :meth:`train_from_iterator()` to avoid performance degradation.
+        :meth:`train_from_iterator` uses all available logical CPUs by default, while
+        :meth:`encode_batch` defaults to a single worker. With the Global Interpreter
+        Lock (GIL) enabled, both methods warn if more than one worker is used. Pass
+        ``num_workers=1`` to avoid threading overhead. Encoding still benefits from
+        caching when using a single worker.
 
     Args:
         vocab (Vocab): Mapping from token IDs to token bytes.
@@ -106,8 +111,8 @@ class FastBPETokenizer(BPETokenizer):
             vocabulary. Defaults to no special tokens.
         ignore_case (bool, optional): Whether to match the GPT-2 pattern
             case-insensitively. Defaults to ``False``.
-        cache_size (int, optional): Maximum number of cached pre-tokens. Set to zero to
-            disable caching. Defaults to 65536.
+        cache_size (int, optional): Maximum number of pre-tokens in each LRU cache.
+            Set to zero to disable caching. Defaults to 65536.
 
     Raises:
         ValueError: If ``cache_size`` is negative.
@@ -139,6 +144,9 @@ class FastBPETokenizer(BPETokenizer):
         self.cache_size = cache_size
         self._encode_word_cached = lru_cache(cache_size)(super()._encode_word)
 
+        # Idle copies of this tokenizer, each used by one worker thread at a time.
+        self._idle_workers: list[Self] = []
+
     @override
     def __repr__(self) -> str:
         """Return a description with all settings."""
@@ -152,6 +160,46 @@ class FastBPETokenizer(BPETokenizer):
             ')'
         )
 
+    def _create_worker(self) -> Self:
+        """Create a copy with its own patterns, lookup tables and cache for one thread.
+
+        Separate lookup tables reduce contention on free-threaded Python. The
+        shallow copies share the original keys and values.
+        """
+        worker = copy.copy(self)
+        worker.merge_ranks = dict(self.merge_ranks)
+        worker.token_to_id = dict(self.token_to_id)
+
+        if self._special_re is not None:
+            worker._special_re = re.compile(
+                self._special_re.pattern,
+                flags=self._special_re.flags,
+                cache_pattern=False,
+            )
+        worker._gpt2_re = re.compile(
+            self._gpt2_re.pattern,
+            flags=self._gpt2_re.flags,
+            cache_pattern=False,
+        )
+
+        worker._encode_word_cached = lru_cache(self.cache_size)(
+            partial(BPETokenizer._encode_word, worker)
+        )
+        worker._idle_workers = []
+        return worker
+
+    def _encode_chunk(self, texts: Sequence[str]) -> list[list[int]]:
+        """Encode a chunk of texts on the calling worker thread."""
+        try:
+            worker = self._idle_workers.pop()
+        except IndexError:
+            worker = self._create_worker()
+
+        try:
+            return [worker.encode(text) for text in texts]
+        finally:
+            self._idle_workers.append(worker)
+
     @override
     def _encode_word(self, word: str) -> tuple[int, ...]:
         """Encode a pre-token using the LRU cache.
@@ -160,13 +208,69 @@ class FastBPETokenizer(BPETokenizer):
             word (str): The pre-token to encode.
 
         Returns:
-           tuple[int, ...]: The token IDs for the pre-token.
+            tuple[int, ...]: The token IDs for the pre-token.
         """
         return self._encode_word_cached(word)
 
-    def clear_cache(self) -> None:
-        """Clear the LRU cache of pre-token encodings."""
-        self._encode_word_cached.cache_clear()
+    @override
+    def encode_batch(
+        self,
+        texts: Iterable[str],
+        num_workers: int | None = 1,
+        chunk_size: int = 256,
+    ) -> list[list[int]]:
+        """Encode each text independently and return the results in input order.
+
+        Args:
+            texts (Iterable[str]): The input texts.
+            num_workers (int | None, optional): Number of worker threads to use. Set to
+                ``None`` to select the worker count from the available logical CPUs.
+                Defaults to 1, which encodes on the calling thread.
+            chunk_size (int, optional): Maximum number of texts per worker task. Only
+                affects encoding with multiple workers. Defaults to 256.
+
+        Returns:
+            list[list[int]]: The token IDs for each text.
+
+        Raises:
+            ValueError: If ``num_workers`` or ``chunk_size`` is less than one.
+
+        Warns:
+            UserWarning: If multiple threads are used and the GIL is enabled.
+
+        Examples:
+            >>> from dnnlpy.tokenizers import FastBPETokenizer
+            >>> vocab = {0: b'a', 1: b'b', 2: b'ab'}
+            >>> tokenizer = FastBPETokenizer(vocab, [(b'a', b'b')])
+            >>> tokenizer.encode_batch(['ab', 'ba'])
+            [[2], [1, 0]]
+        """
+        num_workers = get_num_workers(num_workers)
+        if chunk_size < 1:
+            raise ValueError('`chunk_size` must be at least 1.')
+        if num_workers == 1:
+            return super().encode_batch(texts)
+
+        _warn_if_gil_enabled()
+
+        chunks = batched(texts, chunk_size)
+        buffersize = 4 * num_workers
+
+        with ThreadPoolExecutor(num_workers) as executor:
+            if sys.version_info >= (3, 14):
+                results = executor.map(
+                    self._encode_chunk,
+                    chunks,
+                    buffersize=buffersize,
+                )
+            else:
+                results = _buffered_map(
+                    executor,
+                    self._encode_chunk,
+                    chunks,
+                    buffersize=buffersize,
+                )
+            return list(chain.from_iterable(results))
 
     @override
     @classmethod
@@ -192,8 +296,8 @@ class FastBPETokenizer(BPETokenizer):
             num_workers (int | None, optional): Number of worker threads to use for
                 training. Defaults to ``None`` to select the worker count from the
                 available logical CPUs.
-            cache_size (int, optional): Maximum number of cached pre-tokens. Set to
-                zero to disable caching. Defaults to 65536.
+            cache_size (int, optional): Maximum number of pre-tokens in each LRU cache.
+                Set to zero to disable caching. Defaults to 65536.
 
         Returns:
             Self: The trained tokenizer.
@@ -229,6 +333,11 @@ class FastBPETokenizer(BPETokenizer):
             ignore_case=trainer.ignore_case,
             cache_size=cache_size,
         )
+
+    def clear_cache(self) -> None:
+        """Clear the tokenizer's LRU cache and discard idle workers."""
+        self._encode_word_cached.cache_clear()
+        self._idle_workers.clear()
 
 
 class FastBPETrainer(BPETrainer):

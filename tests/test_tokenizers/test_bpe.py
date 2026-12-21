@@ -135,13 +135,13 @@ def test_tokenizer_encode_batch(tokenizer: BPETokenizer) -> None:
     'num_workers', [None, 1, 2], ids=['automatic', 'single', 'multiple']
 )
 @pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
-def test_fast_trainer_worker_count(num_workers: int | None) -> None:
+def test_fast_bpe_trainer_worker_count(num_workers: int | None) -> None:
     trainer = FastBPETrainer(257, num_workers=num_workers)
     assert trainer.num_workers == parallel.get_num_workers(num_workers)
 
 
-def test_fast_tokenizer_has_no_worker_count() -> None:
-    # Encoding is single-threaded, so the tokenizer takes no worker setting.
+def test_fast_bpe_tokenizer_has_no_worker_count() -> None:
+    # The worker count is chosen per `encode_batch` call, not stored on the tokenizer.
     with pytest.raises(TypeError, match='num_workers'):
         FastBPETokenizer({0: b'a'}, [], num_workers=1)  # type: ignore[call-arg]
 
@@ -159,7 +159,7 @@ def test_fast_bpe_rejects_invalid_worker_count(num_workers: int) -> None:
 
 
 @pytest.mark.parametrize('legacy', [False, True], ids=['native', 'legacy'])
-def test_fast_tokenizer_train_with_multiple_workers(
+def test_fast_bpe_tokenizer_train_with_multiple_workers(
     monkeypatch: MonkeyPatch, legacy: bool
 ) -> None:
     monkeypatch.setattr(fast_bpe, 'has_gil', lambda: True)
@@ -180,7 +180,7 @@ def test_fast_tokenizer_train_with_multiple_workers(
 
 @pytest.mark.parametrize('ignore_case', [False, True], ids=['cased', 'ignore-case'])
 @pytest.mark.filterwarnings('ignore:.*Global Interpreter Lock:UserWarning')
-def test_fast_trainer_threads_use_own_patterns(
+def test_fast_bpe_trainer_threads_use_own_patterns(
     monkeypatch: MonkeyPatch, ignore_case: bool
 ) -> None:
     num_workers = 4
@@ -247,11 +247,11 @@ def test_fast_trainer_threads_use_own_patterns(
         assert all(p.flags == source.flags for p in compiled)
 
 
-def test_fast_tokenizer_encode_batch_is_single_threaded(
+def test_fast_bpe_tokenizer_encode_batch_defaults_to_single_thread(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    # Encoding runs on the calling thread: it must not start a thread pool or warn
-    # about the GIL, even when the GIL is enabled.
+    # By default, encoding runs on the calling thread: it must not start a thread
+    # pool or warn about the GIL, even when the GIL is enabled.
     def no_thread_pool(*args: object, **kwargs: object) -> None:
         raise AssertionError('`encode_batch` must not start a thread pool.')
 
@@ -268,7 +268,7 @@ def test_fast_tokenizer_encode_batch_is_single_threaded(
 
 
 @pytest.mark.parametrize('cache_size', [0, 1, 65536])
-def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
+def test_fast_bpe_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
     reference = BPETokenizer.train_from_iterator(
         [CORPUS], 257 + 6, SPECIAL, ignore_case=True
     )
@@ -289,7 +289,7 @@ def test_fast_tokenizer_cache_size_matches_uncached(cache_size: int) -> None:
     assert tokenizer._encode_word_cached.cache_info().currsize <= cache_size
 
 
-def test_fast_tokenizer_rejects_negative_cache_size() -> None:
+def test_fast_bpe_tokenizer_rejects_negative_cache_size() -> None:
     with pytest.raises(ValueError, match='non-negative'):
         FastBPETokenizer({0: b'a'}, [], cache_size=-1)
 
@@ -297,7 +297,7 @@ def test_fast_tokenizer_rejects_negative_cache_size() -> None:
         FastBPETokenizer.train_from_iterator(['ab'], 257, num_workers=1, cache_size=-1)
 
 
-def test_fast_tokenizer_clear_cache() -> None:
+def test_fast_bpe_tokenizer_clear_cache() -> None:
     tokenizer = FastBPETokenizer({0: b'a'}, [])
     assert tokenizer.encode('a') == [0]
     assert tokenizer._encode_word_cached.cache_info().currsize == 1
@@ -397,3 +397,58 @@ def test_trainer_repr_and_str() -> None:
         'num_workers=1)'
     )
     assert str(fast) == 'FastBPETrainer(vocab_size=300)'
+
+
+@pytest.mark.parametrize('special_tokens', [[], SPECIAL])
+def test_fast_bpe_tokenizer_encode_batch_with_multiple_workers(
+    monkeypatch: MonkeyPatch, special_tokens: list[str]
+) -> None:
+    monkeypatch.setattr(fast_bpe, 'has_gil', lambda: False)
+    tokenizer = FastBPETokenizer.train_from_iterator(
+        CORPUS, 270, special_tokens, num_workers=1
+    )
+    texts = [f'{word} {i}{SPECIAL[0]}' for i in range(20) for word in WORDS] + ['']
+    expected = [tokenizer.encode(text) for text in texts]
+
+    for num_workers in (2, 4, None):
+        actual = tokenizer.encode_batch(iter(texts), num_workers, chunk_size=3)
+        assert actual == expected
+
+    assert tokenizer.encode_batch([], num_workers=2) == []
+
+    # Workers share no lookup tables, patterns or caches. `clear_cache` drops them.
+    workers = [
+        *tokenizer._idle_workers,
+        tokenizer._create_worker(),
+        tokenizer._create_worker(),
+    ]
+    for attr in ('merge_ranks', 'token_to_id', '_gpt2_re', '_encode_word_cached'):
+        objects = [getattr(worker, attr) for worker in [tokenizer, *workers]]
+        assert len(set(map(id, objects))) == len(objects)
+
+    tokenizer.clear_cache()
+    assert tokenizer._idle_workers == []
+
+
+@pytest.mark.parametrize('chunk_size', [0, -1])
+def test_fast_bpe_rejects_invalid_chunk_size(chunk_size: int) -> None:
+    with pytest.raises(ValueError, match='chunk_size'):
+        FastBPETokenizer({0: b'a'}, []).encode_batch(['a'], chunk_size=chunk_size)
+
+
+def test_fast_bpe_tokenizer_encode_batch_warns_if_gil_enabled(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(fast_bpe, 'has_gil', lambda: True)
+    tokenizer = FastBPETokenizer({0: b'a'}, [])
+    with pytest.warns(UserWarning, match='Global Interpreter Lock'):
+        assert tokenizer.encode_batch(['a', 'aa'], num_workers=2) == [[0], [0, 0]]
+
+
+@pytest.mark.parametrize('num_workers', [0, -1])
+def test_fast_bpe_tokenizer_encode_batch_rejects_invalid_worker_count(
+    num_workers: int,
+) -> None:
+    with pytest.raises(ValueError, match='num_workers'):
+        tokenizer = FastBPETokenizer({0: b'a'}, [])
+        tokenizer.encode_batch(['a'], num_workers=num_workers)
