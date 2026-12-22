@@ -1,4 +1,5 @@
 import os
+from itertools import batched
 
 import dnnlpy.tokenizers as dltk
 
@@ -74,11 +75,9 @@ def run_train_bpe(
         UserWarning: If training uses multiple threads and the GIL is enabled.
     """
     with open(input_path, encoding='utf-8') as fp:
-        text = fp.read()
-
-    return dltk.FastBPETokenizer.train_from_iterator(
-        [text],
-        vocab_size,
-        special_tokens=special_tokens,
-        num_workers=num_workers,
-    )
+        return dltk.FastBPETokenizer.train_from_iterator(
+            (''.join(lines) for lines in batched(fp, 1024)),
+            vocab_size,
+            special_tokens=special_tokens,
+            num_workers=num_workers,
+        )
