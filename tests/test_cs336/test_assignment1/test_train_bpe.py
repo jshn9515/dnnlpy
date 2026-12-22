@@ -2,7 +2,7 @@ import json
 import pickle
 import time
 
-import dnnlpy.cs336.assignment1 as a1
+import dnnlpy.cs336.assignment1.adapters as adapters
 from dnnlpy.tokenizers.bpe.utils import unicode_to_bytes as u2b
 
 from .conftest import FIXTURES_PATH, SNAPSHOT_PATH
@@ -10,7 +10,7 @@ from .conftest import FIXTURES_PATH, SNAPSHOT_PATH
 
 def test_train_bpe():
     """Test that the learned vocab and merges match the reference files."""
-    tokenizer = a1.run_train_bpe(
+    tokenizer = adapters.run_train_bpe(
         input_path=FIXTURES_PATH / 'corpus.en.txt',
         vocab_size=500,
         special_tokens=['<|endoftext|>'],
@@ -45,7 +45,7 @@ def test_train_bpe_speed():
     while the toy implementation takes around 3 seconds.
     """
     start_time = time.perf_counter()
-    a1.run_train_bpe(
+    adapters.run_train_bpe(
         input_path=FIXTURES_PATH / 'corpus.en.txt',
         vocab_size=500,
         special_tokens=['<|endoftext|>'],
@@ -60,7 +60,7 @@ def test_train_bpe_special_tokens():
     """Test that special tokens are added to the vocabulary and not merged with other
     tokens.
     """
-    tokenizer = a1.run_train_bpe(
+    tokenizer = adapters.run_train_bpe(
         input_path=FIXTURES_PATH / 'tinystories_sample_5M.txt',
         vocab_size=1000,
         special_tokens=['<|endoftext|>'],

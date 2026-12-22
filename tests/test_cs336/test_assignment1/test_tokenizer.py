@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Iterator
 
 import tiktoken
 
-import dnnlpy.cs336.assignment1 as a1
+import dnnlpy.cs336.assignment1.adapters as adapters
 import dnnlpy.tokenizers as dltk
 from dnnlpy.tokenizers.bpe.utils import unicode_to_bytes as u2b, word_to_tokens
 
@@ -74,7 +74,7 @@ def get_tokenizer_from_files(
             if len(pair) == 2:
                 merges.append((u2b(pair[0]), u2b(pair[1])))
 
-    return a1.get_tokenizer(vocab, merges, special_tokens)
+    return adapters.get_tokenizer(vocab, merges, special_tokens)
 
 
 def lazy_encode(tokenizer: dltk.BPETokenizer, texts: Iterable[str]) -> Iterator[int]:
