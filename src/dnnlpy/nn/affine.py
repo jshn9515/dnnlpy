@@ -29,6 +29,7 @@ class Identity(nn.Module):
         self.fast = fast
 
     def forward(self, x: Tensor) -> Tensor:
+        """Return the input tensor unchanged."""
         return x
 
 
@@ -57,9 +58,11 @@ class Flatten(nn.Module):
         self.fast = fast
 
     def forward(self, x: Tensor) -> Tensor:
+        """Flatten the specified range of dimensions of the input tensor."""
         return x.flatten(self.start_dim, self.end_dim)
 
     def extra_repr(self) -> str:
+        """Return a string representation of the module's configuration."""
         return f'start_dim={self.start_dim}, end_dim={self.end_dim}'
 
 
@@ -86,9 +89,11 @@ class Unflatten(nn.Module):
         self.fast = fast
 
     def forward(self, x: Tensor) -> Tensor:
+        """Unflatten the specified dimension of the input tensor."""
         return x.unflatten(self.dim, self.unflattened_size)
 
     def extra_repr(self) -> str:
+        """Return a string representation of the module's configuration."""
         return f'dim={self.dim}, unflattened_size={self.unflattened_size}'
 
 
@@ -121,16 +126,21 @@ class Linear(nn.Module):
         out_features: int,
         bias: bool = True,
         *,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None,
         fast: bool = False,
     ) -> None:
         super().__init__()
+        factory_kwargs = {'device': device, 'dtype': dtype}
         self.in_features = in_features
         self.out_features = out_features
         self.fast = fast
 
-        self.weight = nn.Parameter(torch.empty(out_features, in_features))
+        self.weight = nn.Parameter(
+            torch.empty(out_features, in_features, **factory_kwargs)
+        )
         if bias:
-            self.bias = nn.Parameter(torch.empty(out_features))
+            self.bias = nn.Parameter(torch.empty(out_features, **factory_kwargs))
         else:
             self.register_parameter('bias', None)
 
@@ -159,11 +169,13 @@ class Linear(nn.Module):
             nn.init.uniform_(self.bias, -bound, bound)
 
     def forward(self, x: Tensor) -> Tensor:
+        """Apply the linear transformation to the input tensor."""
         if self.fast:
             return F.linear(x, weight=self.weight, bias=self.bias)
         return dF.linear(x, weight=self.weight, bias=self.bias)
 
     def extra_repr(self) -> str:
+        """Return a string representation of the module's configuration."""
         return (
             f'in_features={self.in_features}, '
             f'out_features={self.out_features}, '
@@ -202,19 +214,22 @@ class Bilinear(nn.Module):
         out_features: int,
         bias: bool = True,
         *,
+        device: torch.device | None = None,
+        dtype: torch.dtype | None = None,
         fast: bool = False,
     ):
         super().__init__()
+        factory_kwargs = {'device': device, 'dtype': dtype}
         self.in1_features = in1_features
         self.in2_features = in2_features
         self.out_features = out_features
         self.fast = fast
 
         self.weight = nn.Parameter(
-            torch.empty(out_features, in1_features, in2_features)
+            torch.empty(out_features, in1_features, in2_features, **factory_kwargs)
         )
         if bias:
-            self.bias = nn.Parameter(torch.empty(out_features))
+            self.bias = nn.Parameter(torch.empty(out_features, **factory_kwargs))
         else:
             self.register_parameter('bias', None)
 
@@ -243,11 +258,13 @@ class Bilinear(nn.Module):
             nn.init.uniform_(self.bias, -bound, bound)
 
     def forward(self, input1: Tensor, input2: Tensor) -> Tensor:
+        """Apply the bilinear transformation to the input tensors."""
         if self.fast:
             return F.bilinear(input1, input2, weight=self.weight, bias=self.bias)
         return dF.bilinear(input1, input2, weight=self.weight, bias=self.bias)
 
     def extra_repr(self) -> str:
+        """Return a string representation of the module's configuration."""
         return (
             f'in1_features={self.in1_features}, '
             f'in2_features={self.in2_features}, '
