@@ -29,3 +29,9 @@ dl.py > dt.sig {
 .toc-tree > ul > li > ul > li > ul > li > ul {
     display: none;
 }
+
+/* Make the mathjax container scrollable horizontally */
+mjx-container[display="true"] {
+    overflow-x: auto;
+    overflow-y: hidden;
+}
