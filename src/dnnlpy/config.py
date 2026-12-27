@@ -107,7 +107,7 @@ def get_experiment_path() -> Path:
 def get_experiment_dir() -> str:
     """Return the experiment root directory, creating it when necessary.
 
-    This function is similar to :func:`get_experiment_root`, but it returns a string.
+    This function is similar to :func:`get_experiment_path`, but it returns a string.
     The ``DNNL_EXPERIMENT_ROOT`` environment variable overrides the default
     ``~/dnnlpy/experiments`` location.
     """
