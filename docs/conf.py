@@ -4,7 +4,10 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from docutils import nodes
+from sphinx.addnodes import pending_xref, pending_xref_condition
 from sphinx.application import Sphinx
+from sphinx.environment import BuildEnvironment
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,6 +19,7 @@ with open(PACKAGE_ROOT / 'pyproject.toml', 'rb') as project_file:
 
 extensions = [
     'autoapi.extension',
+    'sphinx.ext.intersphinx',
     'sphinx.ext.napoleon',
     'sphinx_copybutton',
 ]
@@ -46,6 +50,13 @@ autoapi_options = [
 # Docstrings
 napoleon_google_docstring = True
 napoleon_numpy_docstring = False
+
+# Intersphinx
+intersphinx_mapping = {
+    'python': ('https://docs.python.org/3', None),
+    'torch': ('https://docs.pytorch.org/docs/stable', None),
+    'numpy': ('https://numpy.org/doc/stable', None),
+}
 
 # HTML
 html_theme = 'furo'
@@ -81,5 +92,21 @@ def skip_attributes(
     return skip
 
 
+def shorten_signature(
+    app: Sphinx, env: BuildEnvironment, node: pending_xref, contnode: nodes.Element
+) -> nodes.Element | None:
+    """Show external types in signatures by their short name, without a link.
+
+    ``python_use_unqualified_type_names`` only shortens names that resolve to a
+    link, so return the short name as plain text. This must run before intersphinx
+    (priority 500), which would otherwise link external types in signatures.
+    """
+    if node.get('refdomain') == 'py':  # noqa: SIM102
+        if any(isinstance(child, pending_xref_condition) for child in node.children):
+            return contnode
+    return None
+
+
 def setup(app: Sphinx) -> None:
     app.connect('autoapi-skip-member', skip_attributes)
+    app.connect('missing-reference', shorten_signature, priority=400)
