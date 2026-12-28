@@ -3,42 +3,21 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch import Tensor
 from torch.testing import assert_close
 
 import dnnlpy.nn as dnn
 import dnnlpy.nn.functional as dF
 
-
-def _copy(x: Tensor, mode: bool = True) -> Tensor:
-    """Returns a copy of the input tensor with `requires_grad` set to True."""
-    return x.detach().clone().requires_grad_(mode)
+from .utils import assert_grad_close
 
 
 def test_bilinear_function_matches_torch_with_bias():
-    x1 = torch.randn(4, 3, requires_grad=True)
-    x2 = torch.randn(4, 2, requires_grad=True)
-    w1 = torch.randn(5, 3, 2, requires_grad=True)
-    b1 = torch.randn(5, requires_grad=True)
+    x1 = torch.randn(4, 3)
+    x2 = torch.randn(4, 2)
+    weight = torch.randn(5, 3, 2)
+    bias = torch.randn(5)
 
-    y1 = _copy(x1)
-    y2 = _copy(x2)
-    w2 = _copy(w1)
-    b2 = _copy(b1)
-
-    actual = dF.bilinear(x1, x2, w1, b1)
-    expected = F.bilinear(y1, y2, w2, b2)
-
-    assert_close(actual, expected)
-
-    grad = torch.randn_like(actual)
-    actual.backward(grad)
-    expected.backward(grad)
-
-    assert_close(x1.grad, y1.grad)
-    assert_close(x2.grad, y2.grad)
-    assert_close(w1.grad, w2.grad)
-    assert_close(b1.grad, b2.grad)
+    assert_grad_close(dF.bilinear, F.bilinear, (x1, x2, weight, bias))
 
 
 def test_bilinear_function_matches_torch_without_bias_for_batched_inputs():
@@ -91,26 +70,11 @@ def test_bilinear_module_supports_no_bias():
 
 
 def test_linear_function_matches_torch_with_bias():
-    x1 = torch.randn(4, 3, requires_grad=True)
-    w1 = torch.randn(5, 3, requires_grad=True)
-    b1 = torch.randn(5, requires_grad=True)
+    x = torch.randn(4, 3)
+    weight = torch.randn(5, 3)
+    bias = torch.randn(5)
 
-    x2 = _copy(x1)
-    w2 = _copy(w1)
-    b2 = _copy(b1)
-
-    actual = dF.linear(x1, w1, b1)
-    expected = F.linear(x2, w2, b2)
-
-    assert_close(actual, expected)
-
-    grad = torch.randn_like(actual)
-    actual.backward(grad)
-    expected.backward(grad)
-
-    assert_close(x1.grad, x2.grad)
-    assert_close(w1.grad, w2.grad)
-    assert_close(b1.grad, b2.grad)
+    assert_grad_close(dF.linear, F.linear, (x, weight, bias))
 
 
 def test_linear_function_matches_torch_without_bias_for_batched_input():
@@ -181,7 +145,7 @@ def test_flatten_module_preserves_fast_argument():
     x = torch.randn(2, 3, 4)
 
     custom = dnn.Flatten(fast=True)
-    expected = torch.flatten(x, start_dim=1, end_dim=-1)
+    expected = x.flatten(start_dim=1, end_dim=-1)
 
     assert custom.fast is True
     assert_close(custom(x), expected)
@@ -202,7 +166,7 @@ def test_unflatten_module_preserves_fast_argument():
     x = torch.randn(2, 12, 5)
 
     custom = dnn.Unflatten(dim=1, unflattened_size=(3, 4), fast=True)
-    expected = torch.unflatten(x, dim=1, sizes=(3, 4))
+    expected = x.unflatten(dim=1, sizes=(3, 4))
 
     assert custom.fast is True
     assert_close(custom(x), expected)
